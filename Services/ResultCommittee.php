@@ -15,6 +15,13 @@ final class ResultCommittee
     const VALUER_STATUSES = [ValuerRelation::STATUS_ACTIVE, ValuerRelation::STATUS_SENT];
     const CELL_MAX_LENGTH = 120;
 
+    /** Os nomes que cada coluna recebe, conforme a ação. */
+    const COLUMN_NAMES = [
+        'name' => ['nome', 'nome_integrante'],
+        'document' => ['cpf', 'cpf_integrante'],
+        'groups' => ['categoria_grupo', 'categorias_grupos_avaliadas'],
+    ];
+
     /**
      * As linhas com que a questão abre quando ainda não tem resposta.
      *
@@ -31,15 +38,15 @@ final class ResultCommittee
     /** As respostas com o CPF do avaliador mascarado. */
     public function forScreen(array $answers, ResultForm $form): array
     {
-        return $this->withDocuments($answers, $form, fn($row, $cpf) => ['cpf' => $this->masked($cpf)] + $row);
+        return $this->withDocuments($answers, $form, fn($cpf) => $this->masked($cpf));
     }
 
-    /** As respostas como vão ao CultBR: com o CPF e sem o agente. */
+    /** As respostas como vão ao CultBR: com o CPF, e só com as colunas da questão. */
     public function complete(array $answers, ResultForm $form): array
     {
-        $answers = $this->withDocuments($answers, $form, fn($row, $cpf) => ['cpf' => $this->formatted($cpf)] + $row);
+        $answers = $this->withDocuments($answers, $form, fn($cpf) => $this->formatted($cpf));
 
-        return $this->mapRows($answers, $form, fn($row) => array_diff_key($row, ['agentId' => null]));
+        return $this->mapRows($answers, $form, fn($row, $table) => array_intersect_key($row, array_flip(array_column($table->columns, 'key'))));
     }
 
     /** As linhas recebidas da tela, só com agente que é da comissão ou que já estava gravado, e sem o CPF do cadastro. */
@@ -49,7 +56,7 @@ final class ResultCommittee
         $allowed = $received ? array_merge(array_keys($this->members($opportunity)), $this->agentIds($saved, $form)) : [];
         $answers = $this->mapRows($answers, $form, fn($row) => in_array((int) ($row['agentId'] ?? 0), $allowed, true) ? $row : array_diff_key($row, ['agentId' => null]));
 
-        return $this->withDocuments($answers, $form, fn($row) => array_diff_key($row, ['cpf' => null]));
+        return $this->withDocuments($answers, $form, fn() => null);
     }
 
     private function rows(Opportunity $opportunity): array
@@ -59,10 +66,10 @@ final class ResultCommittee
         foreach ($this->members($opportunity) as $agentId => $member) {
             $rows[] = [
                 'agentId' => $agentId,
-                'nome' => mb_substr($member['name'], 0, self::CELL_MAX_LENGTH),
-                'cpf' => '',
+                'name' => mb_substr($member['name'], 0, self::CELL_MAX_LENGTH),
+                'document' => '',
                 'vinculo' => '',
-                'categoria_grupo' => mb_substr(implode(', ', $member['groups']), 0, self::CELL_MAX_LENGTH),
+                'groups' => mb_substr(implode(', ', $member['groups']), 0, self::CELL_MAX_LENGTH),
             ];
         }
 
@@ -92,11 +99,41 @@ final class ResultCommittee
         return $members;
     }
 
-    private function withDocuments(array $answers, ResultForm $form, callable $apply): array
+    /** As linhas nas colunas da questão, com o CPF do cadastro como `$show` o devolve. */
+    private function withDocuments(array $answers, ResultForm $form, callable $show): array
     {
         $documents = $this->documentsOf($this->agentIds($answers, $form));
 
-        return $this->mapRows($answers, $form, fn($row) => isset($documents[$row['agentId'] ?? 0]) ? $apply($row, $documents[$row['agentId']]) : $row);
+        return $this->mapRows($answers, $form, function ($row, $table) use ($documents, $show) {
+            $row = $this->renamed($row, $table);
+            $document = $documents[$row['agentId'] ?? 0] ?? null;
+            $column = $this->columnOf('document', $table);
+
+            return $document && $column ? [$column => $show($document)] + $row : $row;
+        });
+    }
+
+    /** A linha com cada coluna no nome que a questão publica; o que já está nele prevalece. */
+    private function renamed(array $row, ResultTable $table): array
+    {
+        foreach (self::COLUMN_NAMES as $role => $names) {
+            $column = $this->columnOf($role, $table);
+
+            foreach ($column ? array_diff([$role, ...$names], [$column]) : [] as $other) {
+                if (ResultValidator::isEmpty($row[$column] ?? null) && isset($row[$other])) {
+                    $row[$column] = $row[$other];
+                }
+
+                unset($row[$other]);
+            }
+        }
+
+        return $row;
+    }
+
+    private function columnOf(string $role, ResultTable $table): ?string
+    {
+        return array_values(array_intersect(self::COLUMN_NAMES[$role], array_column($table->columns, 'key')))[0] ?? null;
     }
 
     // pela Entity do metadado: a propriedade do agente some para quem não controla o cadastro dele
@@ -129,9 +166,9 @@ final class ResultCommittee
 
     private function mapRows(array $answers, ResultForm $form, callable $map): array
     {
-        foreach ($form->committeeIds() as $id) {
+        foreach (array_intersect_key($form->tables(), array_flip($form->committeeIds())) as $id => $table) {
             if (is_array($answers[$id] ?? null)) {
-                $answers[$id] = array_map(fn($row) => is_array($row) ? $map($row) : $row, $answers[$id]);
+                $answers[$id] = array_map(fn($row) => is_array($row) ? $map($row, $table) : $row, $answers[$id]);
             }
         }
 

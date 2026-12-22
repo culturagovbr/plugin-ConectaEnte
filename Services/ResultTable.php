@@ -7,7 +7,8 @@ namespace ConectaEnte\Services;
  */
 final class ResultTable
 {
-    const DOCUMENT_COLUMNS = ['cpf', 'cnpj'];
+    /** As colunas que levam documento sem o formulário dizer. */
+    const DOCUMENT_COLUMNS = ['cpf' => 'cpf', 'cpf_integrante' => 'cpf', 'cnpj' => 'cnpj'];
 
     /** @var list<array{key: string, label: string, required: bool, options: ?array, type: string, isReadOnly: bool, minimum: int|float|null, operands: ?list<string>, minChars: ?int, maxChars: ?int, mask: ?string}> */
     public readonly array $columns;
@@ -119,7 +120,7 @@ final class ResultTable
             'operands' => $this->operands($column),
             'minChars' => $column['minCaracteres'] ?? null,
             'maxChars' => $column['maxCaracteres'] ?? null,
-            'mask' => in_array($column['id'] ?? null, self::DOCUMENT_COLUMNS, true) ? $column['id'] : null,
+            'mask' => self::DOCUMENT_COLUMNS[$column['id'] ?? ''] ?? null,
         ];
     }
 
@@ -139,7 +140,7 @@ final class ResultTable
             'operands' => null,
             'minChars' => null,
             'maxChars' => $isText ? ($column['max'] ?? null) : null,
-            'mask' => $column['mask'] ?? null,
+            'mask' => $column['mask'] ?? self::DOCUMENT_COLUMNS[$column['key'] ?? ''] ?? null,
         ];
     }
 }

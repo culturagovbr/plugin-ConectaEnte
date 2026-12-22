@@ -9,7 +9,7 @@
     const ATTACHMENT_TYPES = ['anexo', 'múltiplos anexos'];
     const DEFAULT_MAX_FILE_SIZE = 10;
     const REASONS_WITH_TEXT = ['unreachable', 'rejected'];
-    const CELL_MASKS = { cpf: '###.###.###-##', cnpj: '##.###.###/####-##', cep: '#####-###' };
+    const CELL_MASKS = { cpf: '###.###.###-##', cpf_integrante: '###.###.###-##', cnpj: '##.###.###/####-##', cep: '#####-###' };
     const SUPPORTED_TYPES = ['texto', 'textarea', 'número', 'moeda', 'data', 'booleano', 'radio', ...CHOICE_LIST_TYPES, ...TABLE_TYPES, ...ATTACHMENT_TYPES];
 
     // linha de tabela não tem id: a chave acompanha o objeto enquanto ele existe
