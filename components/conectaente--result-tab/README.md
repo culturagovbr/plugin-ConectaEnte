@@ -14,12 +14,13 @@ Com o formulário aberto:
 
 | Questão | Na tela |
 |---|---|
-| calculada pelo Mapas (inscritos, contemplados, categorias) ou `somente_leitura` | só leitura, com a marca "calculado pelo Mapas" ou "somente leitura" |
+| calculada pelo Mapas (inscritos, contemplados) ou `somente_leitura` | só leitura, com a marca "calculado pelo Mapas" ou "somente leitura" |
 | espelho do edital (título e detalhamento do objeto) | o valor que o Mapas tem, que não vai no envio |
 | valor repassado | campo editável, com a sugestão do Mapas e o botão "Usar sugestão" |
 | `texto`, `textarea`, `número`, `moeda`, `data`, `booleano` | o campo do tipo no padrão do `entity-field` (moeda em `mc-currency-input`, data em `<conectaente--result-date>`, CEP com máscara), com os limites declarados |
 | `radio`, `múltipla escolha`, `checkbox` | as opções da lista; a opção com complemento abre o campo de texto, cujo erro só aparece depois de a pessoa sair dele; a exclusiva desmarca as outras |
 | `tabela`, `Tabela Dinâmica` | uma caixa por linha, com um campo por coluna declarada: marcação na de múltipla escolha, data na de data, valor calculado e travado na de fórmula. As linhas publicadas no formulário já vêm (`prefilled`), com a célula fixada travada, e os botões de incluir e remover só aparecem onde a tabela aceita linha nova |
+| contemplados por categoria | sem resposta gravada, abre com uma linha por faixa do edital (`prefilled`), editável, e é essa sugestão que vai ao CultBR. Gravada, vale como está, inclusive vazia |
 | comissão avaliadora (`tabela` ou `Tabela Dinâmica`) | sem resposta gravada, abre com os avaliadores ativos do edital (`prefilled`); o CPF do cadastro vem mascarado e só leitura. A sugestão só é gravada depois de alterada. Grava mesmo com célula vazia, e mostra o que falta (`unfit`) |
 | `anexo`, `múltiplos anexos` | envio de arquivo pelo formato e pelo limite declarados; o arquivo fica privado na oportunidade. Com planilha no edital, a questão da planilha diz que vem da grade, e os anexos não cobrados ficam indisponíveis, com o motivo |
 | tipo desconhecido | erro visível, nunca um campo de texto genérico |

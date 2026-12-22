@@ -37,6 +37,8 @@ class ResultAnswersTest extends TestCase
     const COMMENT_NOT_AS_PLANNED = 19155;
     const ATTACHMENT = 19156;
     const AWARDED_BY_GROUP = 19029;
+    const RENAMED_CATEGORIES = 19247;
+    const RANGES = [['label' => 'Faixa A', 'limit' => 2, 'value' => 10000], ['label' => 'Faixa B', 'limit' => 2, 'value' => 20000]];
 
     private ?ResultForm $form = null;
 
@@ -94,12 +96,13 @@ class ResultAnswersTest extends TestCase
         $opportunity = $this->readyOpportunity(ranges: [['label' => 'Faixa A', 'limit' => 2, 'value' => 10000], ['label' => 'Faixa B', 'limit' => 2, 'value' => 20000]]);
         $this->awardedInFinalPhase($opportunity, 1, 'Faixa A');
 
-        $rows = $this->answers()->computed($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
+        $rows = $this->answers()->toSend($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
 
         $this->assertSame([
             ['categoria' => 'Faixa A', 'quantidade_contemplados' => 1, 'valor_individual' => 5000.0, 'valor_total_categoria' => 5000.0],
             ['categoria' => 'Faixa B', 'quantidade_contemplados' => 0, 'valor_individual' => 10000.0, 'valor_total_categoria' => 0.0],
         ], $rows);
+        $this->assertSame([self::CATEGORIES], array_keys($this->answers()->toSend($this->reloaded($opportunity), $this->form())), 'As faixas só preenchem a tabela de categorias.');
     }
 
     function testWithoutRangesTheCategoryTableIsOneRowFromTheTransferredAnswer()
@@ -108,7 +111,7 @@ class ResultAnswersTest extends TestCase
         $this->awardedInFinalPhase($opportunity, 2);
         $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::TRANSFERRED => 15000]);
 
-        $rows = $this->answers()->computed($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
+        $rows = $this->answers()->toSend($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
 
         $this->assertSame([['categoria' => $opportunity->name, 'quantidade_contemplados' => 2, 'valor_individual' => 7500.0, 'valor_total_categoria' => 15000.0]], $rows);
     }
@@ -118,7 +121,71 @@ class ResultAnswersTest extends TestCase
         $opportunity = $this->readyOpportunity();
         $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::TRANSFERRED => 15000]);
 
-        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->computed($this->reloaded($opportunity), $this->form()), 'A 19151 é opcional: sem contemplados, fica fora do corpo.');
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->toSend($this->reloaded($opportunity), $this->form()), 'A 19151 é opcional: sem contemplados, fica fora do corpo.');
+    }
+
+    function testTheCategoryColumnsAreFilledByTheirTypeInAnyAction()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-14.json'));
+        $opportunity = $this->readyOpportunity(ranges: self::RANGES);
+        $this->awardedInFinalPhase($opportunity, 1, 'Faixa A');
+
+        $rows = $this->answers()->prefilled($this->reloaded($opportunity), $form)[self::RENAMED_CATEGORIES];
+
+        $this->assertSame([
+            ['nome_categoria' => 'Faixa A', 'numero_vagas_contempladas' => 1, 'valor_por_vaga' => 5000.0, 'valor_total_categoria' => 5000.0],
+            ['nome_categoria' => 'Faixa B', 'numero_vagas_contempladas' => 0, 'valor_por_vaga' => 10000.0, 'valor_total_categoria' => 0.0],
+        ], $rows);
+        $this->assertNull($this->answers()->unfit($this->reloaded($opportunity), $form)[self::RENAMED_CATEGORIES] ?? null);
+    }
+
+    function testWithoutRangesTheTableExpandedByTheCultBrStaysOut()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-14.json'));
+        $opportunity = $this->readyOpportunity();
+        $this->awardedInFinalPhase($opportunity, 1);
+        $transferred = array_key_first(array_filter($form->questions(), $form->isSuggested(...)));
+        $this->assertSame([], $this->answers()->save($this->reloaded($opportunity), $form, [$transferred => 15000]));
+
+        $this->assertArrayNotHasKey(self::RENAMED_CATEGORIES, $this->answers()->prefilled($this->reloaded($opportunity), $form));
+        $this->assertArrayNotHasKey(self::RENAMED_CATEGORIES, $this->answers()->toSend($this->reloaded($opportunity), $form));
+    }
+
+    function testTheEditedCategoryTableReplacesTheSuggestion()
+    {
+        $opportunity = $this->readyOpportunity(ranges: self::RANGES);
+        $edited = [['categoria' => 'Faixa A', 'quantidade_contemplados' => 2, 'valor_individual' => 4000, 'valor_total_categoria' => 1]];
+
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->computed($opportunity, $this->form()));
+        $this->assertSame([], $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::CATEGORIES => $edited]));
+
+        $opportunity = $this->reloaded($opportunity);
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->prefilled($opportunity, $this->form()));
+        $this->assertEquals([['valor_total_categoria' => 8000.0] + $edited[0]], $this->answers()->toSend($opportunity, $this->form())[self::CATEGORIES]);
+    }
+
+    function testTheSuggestionDoesNotComeBackToTheEmptiedCategoryTable()
+    {
+        $opportunity = $this->readyOpportunity(ranges: self::RANGES);
+        $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::CATEGORIES => []]);
+
+        $opportunity = $this->reloaded($opportunity);
+
+        $this->assertSame([], $this->answers()->toSend($opportunity, $this->form())[self::CATEGORIES]);
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->prefilled($opportunity, $this->form()));
+    }
+
+    function testTheRangeWithoutValueLeavesTheTableToBeCompleted()
+    {
+        $opportunity = $this->readyOpportunity(ranges: [['label' => 'Faixa A', 'limit' => 0, 'value' => 10000]]);
+
+        $rows = $this->answers()->prefilled($opportunity, $this->form())[self::CATEGORIES];
+        $this->assertSame([null, null], [$rows[0]['valor_individual'], $rows[0]['valor_total_categoria']]);
+        $this->assertStringContainsString('Linha 1', $this->answers()->unfit($opportunity, $this->form())[self::CATEGORIES]);
+
+        $rows[0]['valor_individual'] = 5000;
+        $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::CATEGORIES => $rows]);
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->unfit($this->reloaded($opportunity), $this->form()));
     }
 
     function testTheValidAnswersAreSavedAndTheRefusedOnesComeBackWithTheReason()

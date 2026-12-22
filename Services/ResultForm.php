@@ -105,14 +105,18 @@ final class ResultForm
         return $this->idsWhere($this->isAttachmentUnavailable(...));
     }
 
-    /** Calculada pelo Mapas e só leitura: inscritos, contemplados e as tabelas de categorias. */
+    /** Calculada pelo Mapas e só leitura: inscritos e contemplados. */
     public function isAutomatic(array $question): bool
     {
         $tag = (string) ($question['tag'] ?? '');
 
-        return str_starts_with($tag, self::ENROLLED_PREFIX)
-            || $this->startsWithAny($tag, self::AWARDED_PREFIXES)
-            || $this->startsWithAny($tag, self::CATEGORY_PREFIXES);
+        return str_starts_with($tag, self::ENROLLED_PREFIX) || $this->startsWithAny($tag, self::AWARDED_PREFIXES);
+    }
+
+    /** A tabela de contemplados por categoria, que o Mapas sugere pelas faixas do edital. */
+    public function isCategoryTable(array $question): bool
+    {
+        return in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true) && $this->hasAnyTag($question, self::CATEGORY_PREFIXES);
     }
 
     /** Calculada pelo Mapas como sugestão, e editável. */

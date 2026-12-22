@@ -26,22 +26,14 @@ final class ResultAnswers
     {
     }
 
-    /**
-     * As calculadas e só leitura, por questão; a que não tem fonte fica de fora e volta ao gestor.
-     *
-     * @return array<int, mixed>
-     */
+    /** @return array<int, int> as calculadas e só leitura, por questão */
     public function computed(Opportunity $opportunity, ResultForm $form): array
     {
         $values = [];
 
         foreach ($form->questions() as $id => $question) {
             if ($form->isAutomatic($question)) {
-                $value = $this->automaticValue($opportunity, $form, $question);
-
-                if ($value !== null) {
-                    $values[$id] = $value;
-                }
+                $values[$id] = $this->automaticValue($opportunity, $form, $question);
             }
         }
 
@@ -162,19 +154,23 @@ final class ResultAnswers
         return $this->withTables($this->committee->forScreen($this->saved($opportunity)['answers'], $form), $form, fn($table, $rows) => $table->fitted($rows));
     }
 
-    /** @return array<int, mixed> as respostas gravadas como vão ao CultBR */
+    /** @return array<int, mixed> as respostas como vão ao CultBR: as gravadas, e a sugestão nas tabelas de categorias não tocadas */
     public function toSend(Opportunity $opportunity, ResultForm $form): array
     {
-        return $this->withTables($this->committee->complete($this->saved($opportunity)['answers'], $form), $form, fn($table, $rows) => $table->fitted($rows));
+        $answers = $this->saved($opportunity)['answers'];
+
+        return $this->withTables($this->committee->complete($answers, $form) + $this->categories($opportunity, $form, $answers), $form, fn($table, $rows) => $table->fitted($rows));
     }
 
-    /** @return array<int, list<array>> como abrem as tabelas ainda sem resposta: a comissão do edital e as linhas publicadas */
+    /** @return array<int, list<array>> como abrem as tabelas ainda sem resposta: a comissão do edital, as categorias e as linhas publicadas */
     public function prefilled(Opportunity $opportunity, ResultForm $form): array
     {
         $answers = $this->saved($opportunity)['answers'];
         $published = array_filter(array_map(fn($table) => $table->blankRows(), $form->tables()));
 
-        return $this->committee->suggested($opportunity, $form, $answers) + array_filter($published, fn($id) => ResultValidator::isEmpty($answers[$id] ?? null), ARRAY_FILTER_USE_KEY);
+        $categories = $this->withTables($this->categories($opportunity, $form, $answers), $form, fn($table, $rows) => $table->completed($rows));
+
+        return $this->committee->suggested($opportunity, $form, $answers) + $categories + array_filter($published, fn($id) => ResultValidator::isEmpty($answers[$id] ?? null), ARRAY_FILTER_USE_KEY);
     }
 
     /** A marca das respostas gravadas, para a tela provar que as mostrava ao pedir o envio. */
@@ -214,13 +210,9 @@ final class ResultAnswers
         };
     }
 
-    private function automaticValue(Opportunity $opportunity, ResultForm $form, array $question): mixed
+    private function automaticValue(Opportunity $opportunity, ResultForm $form, array $question): int
     {
-        return match (true) {
-            $form->hasTag($question, ResultForm::ENROLLED_PREFIX) => $this->countRegistrations($opportunity, self::ENROLLED_STATUSES),
-            $form->hasAnyTag($question, ResultForm::AWARDED_PREFIXES) => $this->awardedCount($opportunity),
-            default => $this->categoryRows($opportunity, $form, $question),
-        };
+        return $form->hasTag($question, ResultForm::ENROLLED_PREFIX) ? $this->countRegistrations($opportunity, self::ENROLLED_STATUSES) : $this->awardedCount($opportunity);
     }
 
     private function countRegistrations(Opportunity $opportunity, array $statuses, array $criteria = []): int
@@ -272,32 +264,35 @@ final class ResultAnswers
         return $this->ranges($opportunity) ? round($total, 2) : null;
     }
 
-    private function categoryRows(Opportunity $opportunity, ResultForm $form, array $question): ?array
+    /** @return array<int, list<array>> as tabelas de categorias que o gestor ainda não gravou, nem vazias */
+    private function categories(Opportunity $opportunity, ResultForm $form, array $answers): array
     {
-        $columns = $this->columnKeys($question);
-        $ranges = $this->ranges($opportunity);
+        $tables = array_filter(array_diff_key($form->tables(), $answers), fn($id) => $form->isCategoryTable($form->question($id)), ARRAY_FILTER_USE_KEY);
+        $rows = array_map(fn($id) => $this->categoryRows($opportunity, $form, $form->question($id)), array_combine(array_keys($tables), array_keys($tables)));
 
-        if (!$columns) {
-            return null;
-        }
-
-        if ($ranges) {
-            return array_map(fn($range) => $this->row($columns, $range['label'], $range['awarded'], $range['perVacancy']), $ranges);
-        }
-
-        return ($question['tag'] ?? null) === ResultForm::SINGLE_ROW_CATEGORY_TAG ? $this->singleRow($opportunity, $form, $columns) : null;
+        return array_filter($rows);
     }
 
-    private function singleRow(Opportunity $opportunity, ResultForm $form, array $columns): ?array
+    private function categoryRows(Opportunity $opportunity, ResultForm $form, array $question): array
+    {
+        $columns = (new ResultTable($question))->columns;
+        $ranges = $this->ranges($opportunity) ?? (($question['tag'] ?? null) === ResultForm::SINGLE_ROW_CATEGORY_TAG ? $this->singleRange($opportunity, $form) : []);
+
+        return array_map(fn($range) => array_combine(array_column($columns, 'key'), array_map(fn($column) => match ($column['type']) {
+            'text', 'textarea' => $range['label'],
+            'number' => $range['awarded'],
+            'currency' => $range['perVacancy'],
+            default => null,
+        }, $columns)), $ranges);
+    }
+
+    /** O edital sem faixas como uma faixa só, quando já há contemplado e valor repassado. */
+    private function singleRange(Opportunity $opportunity, ResultForm $form): array
     {
         $awarded = $this->awardedCount($opportunity);
         $transferred = $this->transferredAnswer($opportunity, $form);
 
-        if ($awarded === 0 || $transferred === null) {
-            return null;
-        }
-
-        return [$this->row($columns, (string) $opportunity->name, $awarded, round($transferred / $awarded, 2))];
+        return $awarded && $transferred !== null ? [['label' => (string) $opportunity->name, 'awarded' => $awarded, 'perVacancy' => round($transferred / $awarded, 2)]] : [];
     }
 
     private function transferredAnswer(Opportunity $opportunity, ResultForm $form): ?float
@@ -311,31 +306,5 @@ final class ResultAnswers
         }
 
         return null;
-    }
-
-    private function row(array $columns, string $label, int $awarded, ?float $perVacancy): array
-    {
-        $row = [];
-
-        foreach ($columns as $key) {
-            $row[$key] = match (true) {
-                str_contains($key, 'valor_total') => $perVacancy === null ? null : round($perVacancy * $awarded, 2),
-                str_contains($key, 'valor') => $perVacancy,
-                str_contains($key, 'quantidade') => $awarded,
-                str_contains($key, 'categoria') => $label,
-                default => null,
-            };
-        }
-
-        return $row;
-    }
-
-    // as duas formas de tabela: `tabela` nomeia as colunas por `id`, `Tabela Dinâmica` por `key`
-    private function columnKeys(array $question): array
-    {
-        $config = $question['config'] ?? [];
-        $columns = $config['tabela']['colunas'] ?? $config['columns'] ?? [];
-
-        return array_values(array_filter(array_map(fn($column) => $column['id'] ?? $column['key'] ?? null, $columns)));
     }
 }

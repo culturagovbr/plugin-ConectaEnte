@@ -20,6 +20,11 @@
         return JSON.stringify(value ?? null);
     }
 
+    // a sugestão vale onde ainda não há resposta gravada
+    function shownAnswers(result) {
+        return { ...(result?.answers || {}), ...(result?.prefilled || {}) };
+    }
+
     function jsonByQuestion(answers) {
         return Object.fromEntries(Object.entries(answers || {}).map(([id, value]) => [id, asJson(value)]));
     }
@@ -190,7 +195,7 @@
 
                     this.result = await response.json();
                     // o que já vem preenchido conta como gravado até mexerem
-                    this.answers = JSON.parse(JSON.stringify({ ...(this.result.answers || {}), ...(this.result.prefilled || {}) }));
+                    this.answers = JSON.parse(JSON.stringify(shownAnswers(this.result)));
                     this.saved = jsonByQuestion(this.answers);
                     this.stored = jsonByQuestion(this.result.answers);
                 } catch (error) {
@@ -258,15 +263,16 @@
                 }
 
                 const unsaved = this.unsavedIds;
-                const stored = jsonByQuestion(result.answers);
+                const before = jsonByQuestion(shownAnswers(this.result));
+                const after = jsonByQuestion(shownAnswers(result));
 
-                for (const id of Object.keys({ ...this.stored, ...stored })) {
-                    if (stored[id] !== this.stored[id] && !(id in edited) && !unsaved.includes(id)) {
-                        this.adopt(id, result.answers[id]);
+                for (const id of Object.keys({ ...before, ...after })) {
+                    if (after[id] !== before[id] && !(id in edited) && !unsaved.includes(id)) {
+                        this.adopt(id, shownAnswers(result)[id]);
                     }
                 }
 
-                this.stored = stored;
+                this.stored = jsonByQuestion(result.answers);
                 this.result = result;
             },
 
