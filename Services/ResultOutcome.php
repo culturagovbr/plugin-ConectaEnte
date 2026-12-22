@@ -9,6 +9,8 @@ use MapasCulturais\i;
  */
 final class ResultOutcome
 {
+    const NO_SPREADSHEET_QUESTION = 'não tem a questão da planilha';
+
     /**
      * @param array<string, string> $columnLabels o nome de cada coluna do modelo de planilha
      * @param array<int, string> $registrationNumbers o número que a grade mostra, por inscrição
@@ -58,6 +60,7 @@ final class ResultOutcome
             $httpStatus === 404 => i::__('O CultBR não encontrou este edital. Reenvie o edital antes do resultado.'),
             $httpStatus === 413 => i::__('O resultado passou do tamanho que o CultBR aceita.'),
             $httpStatus === 422 && !empty($errors['rows']) => i::__('O CultBR recusou linhas da planilha de contemplados. Nenhuma linha foi gravada.'),
+            $httpStatus === 422 && str_contains((string) $detail, self::NO_SPREADSHEET_QUESTION) => i::__('O CultBR ainda não recebe a planilha de contemplados da ação deste edital. Nada foi publicado, e não há o que corrigir no Mapas.'),
             $httpStatus === 422 && !empty($errors['fields']) => i::__('O CultBR recusou respostas do formulário.'),
             default => $detail ?: ($reason ?: sprintf(i::__('O CultBR recusou o resultado (HTTP %d).'), $httpStatus)),
         };

@@ -40,6 +40,16 @@ class ResultOutcomeTest extends TestCase
         $this->assertSame([], $outcome['items']);
     }
 
+    function testAnActionWhoseSpreadsheetTheCultBrDoesNotTakeIsExplained()
+    {
+        $detail = 'O formulário de resultado deste edital não tem a questão da planilha de resultados (tag planilha_de_resultados_conforme_padrao_de_dados ou upload_planilha_csv_<ação>).';
+
+        $message = $this->describe(422, ['detail' => $detail])['message'];
+
+        $this->assertStringContainsString('ainda não recebe a planilha de contemplados', $message);
+        $this->assertStringContainsString('Nada foi publicado', $message);
+    }
+
     function testARefusedRowShowsTheLineTheColumnNameAndTheRegistration()
     {
         $rows = [['linha' => 2, 'regra' => 'cep_local_execucao_obrigatorio', 'coluna' => 'cep_local_execucao', 'descricao' => 'O formato de execução exige o CEP do local de execução', 'registrationId' => 1731]];
