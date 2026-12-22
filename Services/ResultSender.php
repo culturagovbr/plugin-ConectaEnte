@@ -28,6 +28,8 @@ final class ResultSender
     const STATUS_UNCERTAIN = 'uncertain';
     const MAX_STORED_ERRORS = 200;
     const DOCUMENT_KEYS = ['cpf', 'cnpj', 'documento', 'numero_documento'];
+    // CPF e CNPJ, com ou sem pontuação; o CNPJ pode trazer letras
+    const DOCUMENT_SHAPES = ['/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/', '/\b[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}\b/'];
     const LATE_ARRIVAL_SECONDS = 300;
 
     public function __construct(private Plugin $plugin)
@@ -177,6 +179,8 @@ final class ResultSender
                 $value[$key] = $this->withoutDocuments($item);
             } elseif (in_array($key, self::DOCUMENT_KEYS, true) && $item !== null && $item !== '') {
                 $value[$key] = '***';
+            } elseif (is_string($item)) {
+                $value[$key] = preg_replace(self::DOCUMENT_SHAPES, '***', $item);
             }
         }
 

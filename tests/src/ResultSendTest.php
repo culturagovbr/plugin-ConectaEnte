@@ -570,7 +570,39 @@ class ResultSendTest extends TestCase
 
     static function contractorDocumentColumns(): array
     {
-        return [['numero_documento'], ['documento']];
+        return [['numero_documento'], ['documento'], ['cpf_integrante'], ['coluna_qualquer']];
+    }
+
+    /** @dataProvider recordedCells */
+    function testOnlyWhatIsADocumentIsMaskedInTheHistory(string $column, mixed $sent, mixed $recorded)
+    {
+        $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
+        $this->app->hook('conectaente.resultPayload', function ($opportunity, &$payload) use ($column, $sent) {
+            $payload['respostas'][] = ['id_par_questao' => 14001, 'resposta' => ['resposta' => [[$column => $sent]]]];
+        });
+
+        try {
+            $log = $this->runSend($opportunity);
+        } finally {
+            $this->app->clearHooks('conectaente.resultPayload');
+        }
+
+        $attempt = $this->app->repo(\ConectaEnte\Entities\LogAttempt::class)->findOneBy(['log' => $log->id], ['id' => 'DESC']);
+        $this->assertSame($recorded, json_decode((string) $attempt->requestPayload, true)['respostas'][0]['resposta']['resposta'][0][$column]);
+    }
+
+    static function recordedCells(): array
+    {
+        return [
+            'CPF sem pontuação' => ['cpf_integrante', '52998224725', '***'],
+            'CNPJ' => ['identificacao', '11.222.333/0001-81', '***'],
+            'CNPJ com letras, sem pontuação' => ['identificacao', '12ABC34501DE35', '***'],
+            'CPF no meio do texto' => ['observacao', 'Fulana, 529.982.247-25', 'Fulana, ***'],
+            'documento fora de forma na coluna própria' => ['cpf', '111', '***'],
+            'texto' => ['observacao', 'Decreto nº 11.740/2023', 'Decreto nº 11.740/2023'],
+            'data' => ['inicio', '2026-12-15', '2026-12-15'],
+            'número' => ['quantidade', 15000, 15000],
+        ];
     }
 
     function testInDevModeTheSendIsSimulatedWithoutKeepingTheHash()
