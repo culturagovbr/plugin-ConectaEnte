@@ -230,6 +230,17 @@ class ResultCommitteeTest extends TestCase
     }
 
     function testWithoutValuersNothingIsSuggested()
+    function testTheValuersOfTheExecutionPhaseStayOut()
+    {
+        $opportunity = $this->editalWithPhase();
+        $this->valuer($opportunity);
+        $opportunity = $this->reloaded($opportunity);
+        $opportunity->setMetadata('isExecutionPhase', '1');
+        $opportunity->saveMetadata();
+
+        $this->assertSame([], $this->answers()->prefilled($this->reloaded($opportunity), $this->form()));
+    }
+
     {
         $this->assertSame([], $this->answers()->prefilled($this->editalWithPhase(), $this->form()));
     }
