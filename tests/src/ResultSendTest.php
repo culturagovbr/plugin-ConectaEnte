@@ -80,6 +80,25 @@ class ResultSendTest extends TestCase
         $this->assertNoResultJob();
     }
 
+    function testAnAnswerThatNoLongerFitsIsNotQueued()
+    {
+        $request = $this->resultService()->requestSend($this->editalWithUnfitAnswer());
+
+        $this->assertFalse($request['queued']);
+        $this->assertNoResultJob();
+    }
+
+    function testAnAnswerThatStoppedFittingAfterTheClickIsNotSent()
+    {
+        $opportunity = $this->editalWithUnfitAnswer();
+
+        $log = $this->runSend($opportunity);
+
+        $this->assertSame([], $this->transport->posts);
+        $this->assertSame(ResultSender::STATUS_ERROR, $this->reloaded($opportunity)->getMetadata(CultBrMetadata::RESULT_SEND_STATUS));
+        $this->assertNotNull($this->reloadedLog($log)->outcome);
+    }
+
     function testASendFromAPageWithOldAnswersIsRefused()
     {
         $opportunity = $this->readyEdital();
@@ -671,6 +690,16 @@ class ResultSendTest extends TestCase
         $this->backdate($this->postedSendWithoutOutcome($opportunity, 20073), 'started_at');
 
         $this->assertStringNotContainsString('Nada foi enviado', (string) ($this->resultService()->lastSend($this->reloaded($opportunity))['outcome']['message'] ?? ''));
+    }
+
+    private function editalWithUnfitAnswer(): Opportunity
+    {
+        $question = ['id_questao_etapa' => 5, 'tipo_questao' => 'texto', 'requerida' => false, 'config' => ['limiteCaracteres' => 3]];
+        $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE);
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => 541, 'answers' => [5 => 'quatro']];
+        $opportunity->saveMetadata();
+
+        return $this->reloaded($opportunity);
     }
 
     private function refusedEdital(array $errors): Opportunity

@@ -135,20 +135,22 @@ final class ResultAnswers
     public function missing(Opportunity $opportunity, ResultForm $form): array
     {
         $answers = $this->toSend($opportunity, $form);
-        $incomplete = $this->incompleteCommittee($opportunity, $form);
 
-        return (new ResultValidator($form))->missing(array_diff_key($answers, $incomplete), $this->computed($opportunity, $form));
+        return (new ResultValidator($form))->missing(array_diff_key($answers, $this->unfit($opportunity, $form)), $this->computed($opportunity, $form));
     }
 
-    /** @return array<int, string> o que falta na comissão gravada, por questão; o CPF pode ter saído do cadastro depois */
-    public function incompleteCommittee(Opportunity $opportunity, ResultForm $form): array
+    /** @return array<int, string> por que cada resposta gravada, visível e editável não cabe mais no formulário */
+    public function unfit(Opportunity $opportunity, ResultForm $form): array
     {
         $answers = $this->toSend($opportunity, $form);
+        $computed = $this->computed($opportunity, $form);
         $validator = new ResultValidator($form);
         $errors = [];
 
-        foreach ($form->committeeIds() as $id) {
-            $errors[$id] = $validator->error($form->question($id), $answers[$id] ?? null);
+        foreach (array_intersect_key($form->questions(), $answers) as $id => $question) {
+            if ($this->refusal($form, $computed, $id) === null && $validator->isVisible($question, $computed + $answers)) {
+                $errors[$id] = $validator->error($question, $answers[$id]);
+            }
         }
 
         return array_filter($errors);

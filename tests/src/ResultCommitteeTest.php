@@ -299,7 +299,7 @@ class ResultCommitteeTest extends TestCase
 
     private function incomplete(Opportunity $opportunity): ?string
     {
-        return $this->answers()->incompleteCommittee($this->reloaded($opportunity), $this->form())[self::COMMITTEE] ?? null;
+        return $this->answers()->unfit($this->reloaded($opportunity), $this->form())[self::COMMITTEE] ?? null;
     }
 
     private function form(): ResultForm

@@ -147,7 +147,6 @@ $this->import('
                                                 <?php i::_e('Remover') ?>
                                             </button>
                                         </div>
-                                        <small v-if="incompleteCommittee(question)" class="field__description" role="status"><?php i::_e('Gravado, mas falta completar:') ?> {{ incompleteCommittee(question) }}</small>
                                         <button type="button" class="button button--primary-outline button--sm button--icon conectaente-result-question__add" @click="addRow(question)">
                                             <mc-icon name="add"></mc-icon>
                                             {{ question.config?.tabela?.textoBotaoAdicionar || question.config?.buttonLabel || '<?= i::esc_attr__('Adicionar linha') ?>' }}
@@ -184,6 +183,7 @@ $this->import('
                                         </label>
                                     </template>
 
+                                    <small v-if="unfitReason(question)" class="field__description" role="status"><?php i::_e('Gravado, mas precisa de correção:') ?> {{ unfitReason(question) }}</small>
                                     <small v-if="errorOf(question)" class="field__error" role="alert">{{ errorOf(question) }}</small>
                                 </div>
                             </template>
@@ -208,6 +208,12 @@ $this->import('
                         <mc-alert type="warning" small><?php i::_e('Faltam estas questões obrigatórias:') ?></mc-alert>
                         <ul class="conectaente-result-tab__missing">
                             <li v-for="question in missing" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
+                        </ul>
+                    </template>
+                    <template v-if="unfit.length">
+                        <mc-alert type="warning" small><?php i::_e('Estas respostas estão gravadas, mas precisam de correção:') ?></mc-alert>
+                        <ul class="conectaente-result-tab__missing">
+                            <li v-for="question in unfit" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
                         </ul>
                     </template>
                     <template v-if="refused.length">

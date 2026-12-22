@@ -131,8 +131,12 @@
                 return this.result?.lastSend?.outcome?.refusedQuestions || {};
             },
 
+            unfit() {
+                return Object.keys(this.result?.unfit || {}).map((id) => this.questionsById[id]).filter(Boolean);
+            },
+
             missing() {
-                return (this.result?.missing || []).map((id) => this.questionsById[id]).filter(Boolean);
+                return (this.result?.missing || []).map((id) => this.questionsById[id]).filter((question) => question && !this.unfit.includes(question));
             },
         },
 
@@ -488,9 +492,10 @@
 
             toggleChoice(question, item) {
                 const current = this.answers[question.id_questao_etapa] || [];
-                const without = current.filter((choice) => choiceId(choice) !== item.id);
+                const offered = this.items(question).map((candidate) => candidate.id);
+                const without = current.filter((choice) => choiceId(choice) !== item.id && offered.includes(choiceId(choice)));
 
-                if (without.length < current.length) {
+                if (this.isChecked(question, item)) {
                     this.answers[question.id_questao_etapa] = without;
                     return;
                 }
@@ -566,8 +571,8 @@
                 return this.rows(question).some((row) => row.agentId);
             },
 
-            incompleteCommittee(question) {
-                return this.result?.incompleteCommittee?.[question.id_questao_etapa];
+            unfitReason(question) {
+                return this.errors[question.id_questao_etapa] ? null : this.result?.unfit?.[question.id_questao_etapa];
             },
 
             isMaskedCell(row, column) {

@@ -108,7 +108,7 @@ final class ResultService
             'answers' => (object) $answers->forScreen($opportunity, $form),
             'revision' => $answers->revision($opportunity),
             'committee' => (object) $answers->committee($opportunity, $form),
-            'incompleteCommittee' => (object) $answers->incompleteCommittee($opportunity, $form),
+            'unfit' => (object) $answers->unfit($opportunity, $form),
             'computed' => (object) $answers->computed($opportunity, $form),
             'suggested' => (object) $answers->suggested($opportunity, $form),
             'mirrored' => (object) $answers->mirrored($opportunity, $form),

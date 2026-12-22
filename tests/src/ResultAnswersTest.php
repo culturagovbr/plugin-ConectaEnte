@@ -31,6 +31,11 @@ class ResultAnswersTest extends TestCase
     const CATEGORIES = 19151;
     const EXECUTION_FORM = 19144;
     const DECLARATIONS = 19164;
+    const QUOTAS = 19150;
+    const AS_PLANNED = 19152;
+    const COMMENT_AS_PLANNED = 19154;
+    const COMMENT_NOT_AS_PLANNED = 19155;
+    const ATTACHMENT = 19156;
 
     private ?ResultForm $form = null;
 
@@ -129,6 +134,55 @@ class ResultAnswersTest extends TestCase
         $saved = $this->answers()->saved($this->reloaded($opportunity));
         $this->assertSame([self::TRANSFERRED => 15000], $saved['answers'], 'A recusada não derruba a válida.');
         $this->assertSame(692, $saved['versionId']);
+    }
+
+    function testTheStoredAnswersThatStillFitAreNotPointedOut()
+    {
+        $opportunity = $this->readyOpportunity();
+        $this->answers()->save($this->reloaded($opportunity), $this->form(), $this->everyRequiredAnswer());
+
+        $this->assertSame([], $this->answers()->unfit($this->reloaded($opportunity), $this->form()));
+    }
+
+    function testTheMarkedOptionThatLeftTheListIsPointedOut()
+    {
+        $opportunity = $this->stored([self::QUOTAS => ['heteroidentificacao', 'opcao_que_saiu']]);
+
+        $this->assertSame([self::QUOTAS], array_keys($this->answers()->unfit($opportunity, $this->form())));
+        $this->assertContains(self::QUOTAS, $this->answers()->missing($opportunity, $this->form()));
+    }
+
+    function testTheSingleChoiceThatLeftTheListIsPointedOut()
+    {
+        $form = new ResultForm($this->structure('estrutura.versao-541.json'));
+
+        $this->assertSame([13915], array_keys($this->answers()->unfit($this->stored([13915 => 'fe_que_saiu']), $form)));
+    }
+
+    function testWhatTheManagerCannotEditIsNeverPointedOut()
+    {
+        $opportunity = $this->stored([
+            self::EXECUTION_FORM => 'fe_que_saiu',
+            self::ENROLLED => 'dois',
+            self::AS_PLANNED => true,
+            self::COMMENT_NOT_AS_PLANNED => str_repeat('a', 5000),
+            self::ATTACHMENT => [['fileId' => 1, 'name' => 'a.pdf']],
+        ]);
+
+        $this->assertSame([], $this->answers()->unfit($opportunity, $this->form()), 'Espelho, calculada, invisível e anexo.');
+    }
+
+    function testAnOptionalAnswerThatNoLongerFitsKeepsTheStatePending()
+    {
+        $opportunity = $this->stored([self::COMMENT_AS_PLANNED => str_repeat('a', 5000)] + $this->everyRequiredAnswer());
+        Plugin::instance()->transport = FakeTransport::replying(200, $this->structure());
+
+        $state = Plugin::instance()->resultService()->stateOf($opportunity);
+
+        $this->assertSame([], $state->form['missing']);
+        $this->assertSame([self::COMMENT_AS_PLANNED], array_keys((array) $state->form['unfit']));
+        $this->assertSame(ResultState::PENDING, $state->state);
+        $this->assertFalse($state->isFormComplete());
     }
 
     function testAnswersFromAnotherVersionAreStale()
@@ -241,9 +295,18 @@ class ResultAnswersTest extends TestCase
         }
     }
 
-    private function structure(): array
+    private function stored(array $answers): Opportunity
     {
-        return json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true);
+        $opportunity = $this->readyOpportunity();
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => 692, 'answers' => $answers];
+        $opportunity->saveMetadata();
+
+        return $this->reloaded($opportunity);
+    }
+
+    private function structure(string $fixture = 'estrutura.json'): array
+    {
+        return json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $fixture), true);
     }
 
     private function form(): ResultForm
