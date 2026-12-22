@@ -161,6 +161,17 @@ class ResultPayloadTest extends TestCase
         $this->assertCount(2, $built['files']);
     }
 
+    function testTheLinesGoWithoutAnAnswerForTheSpreadsheetQuestion()
+    {
+        $this->form = new ResultForm($this->structure('estrutura.acao-14.json')->structure, true);
+        $opportunity = $this->answeredEdital([], ['possui_planilha' => true, 'campos' => [['ordem' => 1, 'coluna' => 'nome', 'nome' => 'Nome', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]]);
+
+        $payload = $this->build($opportunity)['payload'];
+
+        $this->assertCount(2, $payload['linhas']);
+        $this->assertNotContains(19256, array_column($payload['respostas'], 'id_par_questao'));
+    }
+
     function testLinesWithAnAttachmentAreRefusedBeforeTheSend()
     {
         $opportunity = $this->answeredEdital([], ['possui_planilha' => true, 'campos' => [['ordem' => 1, 'coluna' => 'nome', 'nome' => 'Nome', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]]);

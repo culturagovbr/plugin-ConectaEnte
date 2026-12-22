@@ -735,7 +735,7 @@ class ResultSendTest extends TestCase
 
     private function editalWithSpreadsheetQuestion(bool $hasSpreadsheet): Opportunity
     {
-        $question = ['id_questao_etapa' => 14170, 'tipo_questao' => 'anexo', 'tag' => 'upload_planilha_csv_1_5', 'requerida' => true, 'config' => ['formatos' => ['.csv']]];
+        $question = ['id_questao_etapa' => 14170, 'tipo_questao' => 'anexo', 'nome' => 'Planilha de resultados', 'tag' => 'upload_planilha_csv_1_5', 'requerida' => true, 'config' => ['formatos' => ['.csv']]];
         $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE);
         Plugin::instance()->transport = new RoutedTransport([
             'GET /formularios/estrutura' => [RoutedTransport::json(200, ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE)],

@@ -86,6 +86,7 @@ class ResultAttachmentsTest extends TestCase
         $required = new ResultForm(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.acao-14.json'), true));
 
         $this->assertContains(self::REQUIRED_SPREADSHEET, (new ResultValidator($required))->missing([], []), 'Em edital sem planilha, o arquivo é cobrado.');
+        $this->assertNotContains(self::REQUIRED_SPREADSHEET, (new ResultValidator(new ResultForm($required->structure, true)))->missing([], []), 'Com planilha, são as linhas que a preenchem.');
         $this->assertNotContains(self::TEC_SPREADSHEET, (new ResultValidator($this->form()))->missing([self::EXECUTION_FORM => 'fe_tec'], []), 'A planilha da 19159 vem em linhas, e o contrato a dispensa.');
     }
 
