@@ -9,7 +9,7 @@ final class ResultTable
 {
     const DOCUMENT_COLUMNS = ['cpf', 'cnpj'];
 
-    /** @var list<array{key: string, label: string, required: bool, options: ?array, isNumber: bool, minChars: ?int, maxChars: ?int, mask: ?string}> */
+    /** @var list<array{key: string, label: string, required: bool, options: ?array, type: string, isReadOnly: bool, minimum: int|float|null, operands: ?list<string>, minChars: ?int, maxChars: ?int, mask: ?string}> */
     public readonly array $columns;
     public readonly ?int $minRows;
     public readonly ?int $maxRows;
@@ -44,13 +44,19 @@ final class ResultTable
         return array_map(fn($published) => $published + $blank, $this->publishedRows);
     }
 
-    /** As linhas com o `id` e as células fixadas da linha publicada; a que falta entra em branco, e a excedente segue no fim. */
+    /** As linhas com o que não depende da digitação: o `id` e as células fixadas da linha publicada, e a coluna calculada. */
     public function completed(mixed $rows): mixed
     {
-        if (!$this->publishedRows || !is_array($rows) || array_filter($rows, fn($row) => !is_array($row))) {
+        if (!is_array($rows) || array_filter($rows, fn($row) => !is_array($row))) {
             return $rows;
         }
 
+        return array_map($this->completedRow(...), $this->publishedRows ? $this->withPublishedRows($rows) : $rows);
+    }
+
+    /** A que falta entra em branco, e a excedente segue no fim. */
+    private function withPublishedRows(array $rows): array
+    {
         $byId = array_column($rows, null, 'id');
         $completed = [];
 
@@ -71,6 +77,28 @@ final class ResultTable
         return $this->publishedRows && !$this->acceptsNewRows && is_array($completed) ? array_slice($completed, 0, count($this->publishedRows)) : $completed;
     }
 
+    private function completedRow(array $row): array
+    {
+        foreach ($this->columns as ['key' => $key, 'type' => $type, 'operands' => $operands]) {
+            if ($operands) {
+                $factors = array_map(fn($operand) => $row[$operand] ?? null, $operands);
+                $row[$key] = $factors === array_filter($factors, 'is_numeric') ? round(array_product($factors), 2) : null;
+            } elseif ($type === 'multipla_escolha' && is_string($row[$key] ?? null) && $row[$key] !== '') {
+                $row[$key] = [$row[$key]];
+            }
+        }
+
+        return $row;
+    }
+
+    /** @return ?list<string> as colunas que a fórmula multiplica */
+    private function operands(array $column): ?array
+    {
+        $formula = $column['formula'] ?? [];
+
+        return ($formula['tipo'] ?? null) === 'multiplicacao' ? array_column($formula['operandos'] ?? [], 'coluna') : null;
+    }
+
     private function fixedCells(array $row): array
     {
         $fixed = array_filter($row['celulas'] ?? [], fn($cell) => !empty($cell['fixado']));
@@ -85,7 +113,10 @@ final class ResultTable
             'label' => (string) ($column['nome'] ?? $column['id'] ?? ''),
             'required' => !empty($column['obrigatoria']),
             'options' => $column['opcoes'] ?? null,
-            'isNumber' => ($column['tipo'] ?? null) === 'number',
+            'type' => (string) ($column['tipo'] ?? 'text'),
+            'isReadOnly' => !empty($column['somenteLeitura']),
+            'minimum' => $column['valorMinimo'] ?? null,
+            'operands' => $this->operands($column),
             'minChars' => $column['minCaracteres'] ?? null,
             'maxChars' => $column['maxCaracteres'] ?? null,
             'mask' => in_array($column['id'] ?? null, self::DOCUMENT_COLUMNS, true) ? $column['id'] : null,
@@ -94,14 +125,20 @@ final class ResultTable
 
     private function dynamicTableColumn(array $column): array
     {
+        $type = (string) ($column['type'] ?? 'text');
+        $isText = in_array($type, ['text', 'textarea'], true);
+
         return [
             'key' => (string) ($column['key'] ?? ''),
             'label' => (string) ($column['label'] ?? $column['key'] ?? ''),
             'required' => !empty($column['required']),
             'options' => $column['dropdownOptions']['values'] ?? null,
-            'isNumber' => in_array($column['type'] ?? null, ['number', 'currency'], true),
+            'type' => $type,
+            'isReadOnly' => !empty($column['readOnly']),
+            'minimum' => $isText ? null : ($column['min'] ?? null),
+            'operands' => null,
             'minChars' => null,
-            'maxChars' => ($column['type'] ?? null) === 'text' ? ($column['max'] ?? null) : null,
+            'maxChars' => $isText ? ($column['max'] ?? null) : null,
             'mask' => $column['mask'] ?? null,
         ];
     }

@@ -6,6 +6,7 @@ use ConectaEnte\Plugin;
 use ConectaEnte\Services\ResultForm;
 use ConectaEnte\Services\ResultValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Abstract\TestCase;
 
 /**
@@ -72,6 +73,83 @@ class ResultValidatorTest extends TestCase
         $this->assertNotNull($this->error('estrutura.acao-9.json', 18926, [['numero_documento' => '11.111.111/1111-11'] + $row]));
         $this->assertNotNull($this->error('estrutura.acao-9.json', 18926, [['tipo_documento' => 'RG'] + $row]), 'O tipo vem da lista da coluna.');
         $this->assertNotNull($this->error('estrutura.acao-9.json', 18926, [['valor_contrato' => 'mil'] + $row]));
+    }
+
+    const SPACE = [
+        'tipo_espaco' => 'Atelier',
+        'quantidade' => 1,
+        'nome_espaco_equipamento' => 'Espaço de teste',
+        'cep' => '70040-010',
+        'territorios_prioritarios' => ['Periferia', 'Território rural'],
+        'porte' => 'Pequeno: até 499 m²',
+        'uso_subsidio' => ['Para custear atividades-fim (atividades culturais).'],
+        'atividade_regular' => 'Sim',
+        'data_finalizacao_subsidio' => '2027-06-30',
+    ];
+
+    public static function refusedCells(): array
+    {
+        return [
+            'opção fora da lista' => ['tipo_espaco', 'Outro lugar', 'escolha uma das opções'],
+            'texto no número' => ['quantidade', 'dois', 'informe um número.'],
+            'abaixo do mínimo' => ['quantidade', 0, 'a partir de 1'],
+            'texto longo' => ['nome_espaco_equipamento', str_repeat('a', 121), 'no máximo 120'],
+            'lista no texto' => ['nome_espaco_equipamento', ['a'], 'responda com texto'],
+            'múltipla obrigatória vazia' => ['territorios_prioritarios', [], 'preenchimento obrigatório'],
+            'múltipla fora da lista' => ['territorios_prioritarios', ['Periferia', 'Outro lugar'], 'só opções da lista'],
+            'múltipla que não é lista' => ['territorios_prioritarios', 'Periferia', 'só opções da lista'],
+            'data em texto livre' => ['data_finalizacao_subsidio', 'junho de 2027', 'data válida'],
+            'data com hora' => ['data_finalizacao_subsidio', '2027-06-30 10:00', 'data válida'],
+        ];
+    }
+
+    #[DataProvider('refusedCells')]
+    function testEachColumnIsCheckedByItsType(string $column, mixed $value, string $reason)
+    {
+        $this->assertNull($this->error('estrutura.acao-5.json', 19031, [self::SPACE]));
+        $this->assertStringContainsString($reason, $this->error('estrutura.acao-5.json', 19031, [[$column => $value] + self::SPACE]));
+    }
+
+    function testTheCurrencyColumnTakesOnlyNumbersFromTheMinimum()
+    {
+        $category = ['categoria' => 'Faixa A', 'quantidade_contemplados' => 1, 'valor_individual' => 1000.5];
+        $contractor = ['tipo_documento' => 'CPF', 'numero_documento' => self::VALID_CPF, 'nome_razao_social' => 'Fulana', 'valor_contrato' => 0.01];
+
+        $this->assertNull($this->error('estrutura.json', 19151, [$category]));
+        $this->assertStringContainsString('informe um número.', $this->error('estrutura.json', 19151, [['valor_individual' => 'mil'] + $category]));
+        $this->assertNull($this->error('estrutura.acao-9.json', 18926, [$contractor]));
+        $this->assertStringContainsString('a partir de 0.01', $this->error('estrutura.acao-9.json', 18926, [['valor_contrato' => 0] + $contractor]));
+    }
+
+    function testWhatTheManagerDoesNotTypeIsNotCharged()
+    {
+        $readOnly = ['tipo_questao' => 'Tabela Dinâmica', 'config' => ['columns' => [['key' => 'nome', 'type' => 'text', 'required' => true, 'readOnly' => true]]]];
+
+        $this->assertNull((new ResultValidator($this->form('estrutura.json')))->error($readOnly, [['nome' => '']]));
+        $formula = ['tipo_questao' => 'tabela', 'config' => ['tabela' => ['colunas' => [['id' => 'total', 'tipo' => 'formula', 'obrigatoria' => true]]]]];
+        $this->assertNull((new ResultValidator($this->form('estrutura.json')))->error($formula, [['total' => 10], ['total' => null]]));
+    }
+
+    function testAColumnOfAnUnknownTypeIsRefusedOnlyWhenFilled()
+    {
+        $question = ['tipo_questao' => 'tabela', 'config' => ['tabela' => ['colunas' => [['id' => 'mapa', 'tipo' => 'mapa']]]]];
+        $validator = new ResultValidator($this->form('estrutura.json'));
+
+        $this->assertNull($validator->error($question, [['mapa' => '']]));
+        $this->assertStringContainsString('"mapa" não é suportado', $validator->error($question, [['mapa' => 'x']]));
+    }
+
+    #[TestWith(['estrutura.json'])]
+    #[TestWith(['estrutura.acao-5.json'])]
+    #[TestWith(['estrutura.acao-9.json'])]
+    #[TestWith(['estrutura.acao-14.json'])]
+    function testEveryPublishedColumnHasAKnownType(string $fixture)
+    {
+        foreach ($this->form($fixture)->tables() as $id => $table) {
+            $types = array_column($table->columns, 'type');
+
+            $this->assertSame([], array_diff($types, ['text', 'textarea', 'number', 'currency', 'dropdown', 'escolha_unica', 'multipla_escolha', 'date', 'formula']), "Questão {$id}");
+        }
     }
 
     function testTheTableRespectsTheNumberOfRows()

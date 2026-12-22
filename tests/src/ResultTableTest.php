@@ -94,6 +94,32 @@ class ResultTableTest extends TestCase
         $this->assertSame([], $table->blankRows());
     }
 
+    function testTheCalculatedColumnFollowsItsOperands()
+    {
+        $table = $this->table('estrutura.json', 19151);
+        $total = fn(array $row) => $table->completed([$row])[0]['valor_total_categoria'];
+
+        $this->assertSame(['quantidade_contemplados', 'valor_individual'], $table->columns[3]['operands']);
+        $this->assertSame(301.5, $total(['quantidade_contemplados' => 3, 'valor_individual' => '100.50', 'valor_total_categoria' => 9]));
+        $this->assertSame(0.0, $total(['quantidade_contemplados' => 0, 'valor_individual' => 100]));
+        $this->assertNull($total(['quantidade_contemplados' => 3, 'valor_individual' => '', 'valor_total_categoria' => 9]));
+        $this->assertNull($total(['quantidade_contemplados' => 3]));
+    }
+
+    function testAFormulaThePluginDoesNotKnowKeepsTheStoredValue()
+    {
+        $table = new ResultTable(['config' => ['tabela' => ['colunas' => [['id' => 'total', 'tipo' => 'formula', 'formula' => ['tipo' => 'soma', 'operandos' => [['coluna' => 'a']]]]]]]]);
+
+        $this->assertSame([['a' => 2, 'total' => 5]], $table->completed([['a' => 2, 'total' => 5]]));
+    }
+
+    function testASingleValueStoredInAMultipleColumnBecomesAList()
+    {
+        $table = $this->table('estrutura.acao-5.json', self::SPACES);
+
+        $this->assertSame([['tipo_espaco' => 'Atelier', 'territorios_prioritarios' => ['Periferia'], 'uso_subsidio' => '']], $table->completed([['tipo_espaco' => 'Atelier', 'territorios_prioritarios' => 'Periferia', 'uso_subsidio' => '']]));
+    }
+
     function testWhatIsNotAListOfRowsStaysToBeRefused()
     {
         $table = $this->table('estrutura.acao-5.json', self::AWARDED_BY_GROUP);

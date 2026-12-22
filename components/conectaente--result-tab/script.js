@@ -522,6 +522,9 @@
                     label: column.nome ?? column.label,
                     options: column.opcoes || column.dropdownOptions?.values || null,
                     kind: column.tipo ?? column.type ?? 'text',
+                    isMultiple: column.tipo === 'multipla_escolha',
+                    operands: column.formula?.tipo === 'multiplicacao' ? column.formula.operandos.map((operand) => operand.coluna) : null,
+                    isCurrency: (column.tipo ?? column.type) === 'currency' || !!column.formula?.formatarMonetario,
                     mask: CELL_MASKS[column.id ?? column.key] || null,
                     readOnly: column.somenteLeitura ?? column.readOnly ?? false,
                     max: column.maxCaracteres ?? column.max ?? null,
@@ -529,13 +532,29 @@
             },
 
             cellText(column, row) {
-                const value = row[column.key];
+                const value = column.operands ? this.formulaValue(row, column) : row[column.key];
 
                 if (value === undefined || value === null || value === '') {
                     return '—';
                 }
 
-                return column.kind === 'currency' ? this.formatCurrency(value) : value;
+                return column.isCurrency ? this.formatCurrency(value) : [].concat(value).join(', ');
+            },
+
+            formulaValue(row, column) {
+                const factors = column.operands.map((key) => row[key]);
+
+                return factors.some((factor) => factor === undefined || factor === null || factor === '') ? null : factors.reduce((total, factor) => total * Number(factor), 1);
+            },
+
+            cellOptions(row, column) {
+                return row[column.key] ? [].concat(row[column.key]) : [];
+            },
+
+            toggleCellOption(row, column, option) {
+                const chosen = this.cellOptions(row, column);
+
+                row[column.key] = column.options.filter((item) => (item === option) !== chosen.includes(item));
             },
 
             rowKey(row, index) {

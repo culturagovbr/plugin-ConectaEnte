@@ -177,6 +177,27 @@ class ResultPayloadTest extends TestCase
         ], $responses[19029]['resposta'], 'É a forma do rascunho aceito em 22/12.');
     }
 
+    function testTheListsAndTheDateOfATableTravelAsTheCultBrKeepsThem()
+    {
+        $this->form = $this->structure('estrutura.acao-5.json');
+        $space = [
+            'tipo_espaco' => 'Atelier',
+            'quantidade' => 1,
+            'nome_espaco_equipamento' => 'Espaço de teste',
+            'cep' => '70040-010',
+            'uf' => 'DF',
+            'territorios_prioritarios' => ['Periferia'],
+            'porte' => 'Pequeno: até 499 m²',
+            'uso_subsidio' => ['Para custear atividades-fim (atividades culturais).'],
+            'atividade_regular' => 'Sim',
+            'data_finalizacao_subsidio' => '2027-06-30',
+        ];
+
+        $responses = array_column($this->build($this->answeredEdital([19031 => [$space]]))['payload']['respostas'], 'resposta', 'id_par_questao');
+
+        $this->assertEquals([$space], $responses[19031]['resposta'], 'É a forma do rascunho aceito em 22/12.');
+    }
+
     function testTheLinesGoWithoutAnAnswerForTheSpreadsheetQuestion()
     {
         $this->form = new ResultForm($this->structure('estrutura.acao-14.json')->structure, true);

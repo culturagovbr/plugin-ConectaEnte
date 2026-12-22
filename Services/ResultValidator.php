@@ -186,9 +186,9 @@ final class ResultValidator
         };
     }
 
-    private function isDate(mixed $value): bool
+    private function isDate(mixed $value, array $formats = ['Y-m-d', 'Y-m-d\TH:i', 'Y-m-d H:i']): bool
     {
-        foreach (['Y-m-d', 'Y-m-d\TH:i', 'Y-m-d H:i'] as $format) {
+        foreach ($formats as $format) {
             $date = is_string($value) ? DateTime::createFromFormat($format, $value) : false;
 
             if ($date && $date->format($format) === $value) {
@@ -294,17 +294,39 @@ final class ResultValidator
 
     private function cellError(mixed $value, array $column, bool $allowsEmptyCells): ?string
     {
+        if ($column['isReadOnly'] || $column['type'] === 'formula') {
+            return null;
+        }
+
         if (self::isEmpty($value)) {
             return $column['required'] && !$allowsEmptyCells ? i::__('preenchimento obrigatório.') : null;
         }
 
-        $text = is_scalar($value) ? (string) $value : '';
+        return match ($column['type']) {
+            'text', 'textarea' => $this->textCellError($value, $column),
+            'number', 'currency' => match (true) {
+                !is_numeric($value) => i::__('informe um número.'),
+                $column['minimum'] !== null && $value < $column['minimum'] => sprintf(i::__('informe um número a partir de %s.'), $column['minimum']),
+                default => null,
+            },
+            'dropdown', 'escolha_unica' => in_array($value, $column['options'] ?? [], true) ? null : i::__('escolha uma das opções.'),
+            'multipla_escolha' => is_array($value) && !array_filter($value, fn($choice) => !in_array($choice, $column['options'] ?? [], true)) ? null : i::__('escolha só opções da lista.'),
+            'date' => $this->isDate($value, ['Y-m-d']) ? null : i::__('informe uma data válida.'),
+            default => sprintf(i::__('o tipo de coluna "%s" não é suportado nesta versão do plugin.'), $column['type']),
+        };
+    }
+
+    private function textCellError(mixed $value, array $column): ?string
+    {
+        if (!is_scalar($value)) {
+            return i::__('responda com texto.');
+        }
+
+        $text = (string) $value;
 
         return match (true) {
-            $column['isNumber'] && !is_numeric($value) => i::__('informe um número.'),
             $column['maxChars'] && mb_strlen($text) > $column['maxChars'] => sprintf(i::__('use no máximo %d caracteres.'), $column['maxChars']),
             $column['minChars'] && mb_strlen($text) < $column['minChars'] => sprintf(i::__('use ao menos %d caracteres.'), $column['minChars']),
-            $column['options'] && !in_array($value, $column['options'], true) => i::__('escolha uma das opções.'),
             in_array($column['mask'], self::DOCUMENT_MASKS, true) && !$this->isValidDocument($text, $column['mask']) => i::__('documento inválido.'),
             default => null,
         };

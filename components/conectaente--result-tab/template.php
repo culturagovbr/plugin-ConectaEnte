@@ -130,7 +130,12 @@ $this->import('
                                                 <div v-for="column in columns(question)" :key="column.key" class="field col-6 sm:col-12">
                                                     <label class="field__title" :for="cellId(question, row, index, column)">{{ column.label }}</label>
                                                     <div class="field__input">
-                                                        <select v-if="column.options" :id="cellId(question, row, index, column)" v-model="row[column.key]" :disabled="column.readOnly">
+                                                        <input v-if="column.operands" :id="cellId(question, row, index, column)" type="text" :value="cellText(column, row)" disabled>
+                                                        <div v-else-if="column.isMultiple" class="field__group" role="group" :aria-label="column.label">
+                                                            <label v-for="option in column.options" :key="option" class="input__label input__checkboxLabel"><input type="checkbox" :checked="cellOptions(row, column).includes(option)" :disabled="column.readOnly" @change="toggleCellOption(row, column, option)"> {{ option }}</label>
+                                                        </div>
+                                                        <conectaente--result-date v-else-if="column.kind === 'date'" :input-id="cellId(question, row, index, column)" v-model="row[column.key]"></conectaente--result-date>
+                                                        <select v-else-if="column.options" :id="cellId(question, row, index, column)" v-model="row[column.key]" :disabled="column.readOnly">
                                                             <option value=""><?php i::_e('Selecione') ?></option>
                                                             <option v-for="option in column.options" :key="option" :value="option">{{ option }}</option>
                                                         </select>
@@ -138,6 +143,7 @@ $this->import('
                                                         <input v-else-if="isMaskedCell(row, column)" :id="cellId(question, row, index, column)" type="text" :value="row[column.key]" disabled>
                                                         <input v-else-if="column.mask" v-maska :data-maska="column.mask" :id="cellId(question, row, index, column)" type="text" v-model="row[column.key]" :disabled="column.readOnly" autocomplete="off">
                                                         <input v-else-if="column.kind === 'number'" :id="cellId(question, row, index, column)" type="number" v-model.number="row[column.key]" :disabled="column.readOnly">
+                                                        <textarea v-else-if="column.kind === 'textarea'" :id="cellId(question, row, index, column)" v-model="row[column.key]" :maxlength="column.max || null" :disabled="column.readOnly"></textarea>
                                                         <input v-else :id="cellId(question, row, index, column)" type="text" v-model="row[column.key]" :maxlength="column.max || null" :disabled="column.readOnly" autocomplete="off">
                                                     </div>
                                                 </div>
