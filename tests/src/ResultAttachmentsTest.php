@@ -16,16 +16,17 @@ use Tests\ConectaEnte\Traits\PublicationRequirementsFixtures;
 use Tests\Traits\RequestFactory;
 
 /**
- * Os arquivos das questões de anexo do resultado, sobre a estrutura 541.
+ * Os arquivos das questões de anexo do resultado, sobre a estrutura 692.
  */
 class ResultAttachmentsTest extends TestCase
 {
     use PublicationRequirementsFixtures;
     use RequestFactory;
 
-    const BOLSA_SPREADSHEET = 13931;
-    const TEC_SPREADSHEET = 13930;
-    const EXECUTION_FORM = 13915;
+    const BOLSA_SPREADSHEET = 19160;
+    const TEC_SPREADSHEET = 19159;
+    const REQUIRED_SPREADSHEET = 19256;
+    const EXECUTION_FORM = 19144;
 
     private ?ResultForm $form = null;
 
@@ -50,7 +51,7 @@ class ResultAttachmentsTest extends TestCase
     function testAFileAboveTheLimitIsRefused()
     {
         $upload = $this->upload('planilha.csv');
-        $upload['size'] = 11 * 1024 * 1024;
+        $upload['size'] = 31 * 1024 * 1024;
 
         $this->assertNotNull($this->attachments()->attach($this->edital(), $this->form(), self::BOLSA_SPREADSHEET, $upload));
     }
@@ -82,10 +83,10 @@ class ResultAttachmentsTest extends TestCase
 
     function testAVisibleRequiredAttachmentIsMissingAndTheDispensedOneIsNot()
     {
-        $missing = (new ResultValidator($this->form()))->missing([self::EXECUTION_FORM => 'fe_bolsa'], []);
+        $required = new ResultForm(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.acao-14.json'), true));
 
-        $this->assertContains(self::BOLSA_SPREADSHEET, $missing, 'O CultBR recusa o resultado de Bolsa sem a planilha.');
-        $this->assertNotContains(self::TEC_SPREADSHEET, $missing, 'A planilha da 13930 vem em linhas, e o contrato a dispensa.');
+        $this->assertContains(self::REQUIRED_SPREADSHEET, (new ResultValidator($required))->missing([], []), 'Em edital sem planilha, o arquivo é cobrado.');
+        $this->assertNotContains(self::TEC_SPREADSHEET, (new ResultValidator($this->form()))->missing([self::EXECUTION_FORM => 'fe_tec'], []), 'A planilha da 19159 vem em linhas, e o contrato a dispensa.');
     }
 
     function testTheFormAutosaveCannotPointAnAttachmentAtAnyFile()

@@ -1,18 +1,18 @@
 {
     "id_formulario": 130,
-    "id_formulario_versao": 561,
-    "versao": 3,
+    "id_formulario_versao": 682,
+    "versao": 6,
     "modulo": "RESULTADO_EDITAL",
     "secoes": [
         {
-            "id_secao": 2124,
+            "id_secao": 2750,
             "etapas": [
                 {
-                    "id_etapa": 2914,
+                    "id_etapa": 3578,
                     "nome": "Dados do Edital",
                     "questoes": [
                         {
-                            "id_questao_etapa": 14775,
+                            "id_questao_etapa": 18917,
                             "id_questao": 2834,
                             "nome": "Forma de Execução da Atividade",
                             "descricao": null,
@@ -99,7 +99,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14776,
+                            "id_questao_etapa": 18918,
                             "id_questao": 2835,
                             "nome": "Número e título do edital / termo de referência",
                             "descricao": null,
@@ -124,7 +124,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14777,
+                            "id_questao_etapa": 18919,
                             "id_questao": 2836,
                             "nome": "Detalhamento do objeto",
                             "descricao": null,
@@ -148,7 +148,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14778,
+                            "id_questao_etapa": 18920,
                             "id_questao": 2837,
                             "nome": "Enquadramento no Art. 4º da Portaria MinC nº 217/2025",
                             "descricao": null,
@@ -190,7 +190,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14779,
+                            "id_questao_etapa": 18921,
                             "id_questao": 2838,
                             "nome": "Número total de inscritos no edital (inciso II)",
                             "descricao": null,
@@ -209,15 +209,16 @@
                                             },
                                             "quando": {
                                                 "valor": "enq_ii",
+                                                "escopo": "intra",
                                                 "operador": "includes",
-                                                "fonteIdQuestaoEtapa": 14778
+                                                "fonteIdQuestaoEtapa": 18920
                                             }
                                         }
                                     ],
                                     "versao": 1
                                 },
                                 "textoPergunta": "Número total de inscritos no edital (inciso II)",
-                                "numericoMinimo": 0.0,
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 5,
@@ -232,7 +233,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14780,
+                            "id_questao_etapa": 18922,
                             "id_questao": 2839,
                             "nome": "Número de vagas contempladas no edital (inciso II)",
                             "descricao": null,
@@ -251,15 +252,16 @@
                                             },
                                             "quando": {
                                                 "valor": "enq_ii",
+                                                "escopo": "intra",
                                                 "operador": "includes",
-                                                "fonteIdQuestaoEtapa": 14778
+                                                "fonteIdQuestaoEtapa": 18920
                                             }
                                         }
                                     ],
                                     "versao": 1
                                 },
                                 "textoPergunta": "Número de vagas contempladas no edital (inciso II)",
-                                "numericoMinimo": 0.0,
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 6,
@@ -274,7 +276,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14781,
+                            "id_questao_etapa": 18923,
                             "id_questao": 2840,
                             "nome": "Número total de inscritos no edital (inciso III)",
                             "descricao": null,
@@ -293,15 +295,16 @@
                                             },
                                             "quando": {
                                                 "valor": "enq_iii",
+                                                "escopo": "intra",
                                                 "operador": "includes",
-                                                "fonteIdQuestaoEtapa": 14778
+                                                "fonteIdQuestaoEtapa": 18920
                                             }
                                         }
                                     ],
                                     "versao": 1
                                 },
                                 "textoPergunta": "Número total de inscritos no edital (inciso III)",
-                                "numericoMinimo": 0.0,
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 7,
@@ -316,7 +319,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14782,
+                            "id_questao_etapa": 18924,
                             "id_questao": 2841,
                             "nome": "Número de vagas contempladas no edital (inciso III)",
                             "descricao": null,
@@ -335,15 +338,16 @@
                                             },
                                             "quando": {
                                                 "valor": "enq_iii",
+                                                "escopo": "intra",
                                                 "operador": "includes",
-                                                "fonteIdQuestaoEtapa": 14778
+                                                "fonteIdQuestaoEtapa": 18920
                                             }
                                         }
                                     ],
                                     "versao": 1
                                 },
                                 "textoPergunta": "Número de vagas contempladas no edital (inciso III)",
-                                "numericoMinimo": 0.0,
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 8,
@@ -362,14 +366,14 @@
             ]
         },
         {
-            "id_secao": 2125,
+            "id_secao": 2751,
             "etapas": [
                 {
-                    "id_etapa": 2915,
+                    "id_etapa": 3579,
                     "nome": "Procedimentos Complementares 1/2",
                     "questoes": [
                         {
-                            "id_questao_etapa": 14783,
+                            "id_questao_etapa": 18925,
                             "id_questao": 2842,
                             "nome": "Valor total repassado do edital",
                             "descricao": null,
@@ -385,14 +389,14 @@
                             "placeholder": "0,00",
                             "opcao_contraria": null,
                             "permite_inclusao_outros": null,
-                            "valor_minimo": null,
+                            "valor_minimo": 0.0,
                             "valor_maximo": null,
                             "depende_de": null,
                             "somente_leitura": false,
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14784,
+                            "id_questao_etapa": 18926,
                             "id_questao": 2843,
                             "nome": "CPF ou CNPJ do contratado",
                             "descricao": null,
@@ -438,14 +442,14 @@
                                     },
                                     {
                                         "key": "valor_contrato",
-                                        "min": 0,
+                                        "min": 0.01,
                                         "type": "currency",
                                         "label": "Valor do contrato",
                                         "required": true,
                                         "placeholder": "0,00"
                                     }
                                 ],
-                                "minRows": 0,
+                                "minRows": 1,
                                 "buttonLabel": "Adicionar contratado",
                                 "textoPergunta": "CPF ou CNPJ do contratado",
                                 "usePagination": false
@@ -466,14 +470,14 @@
             ]
         },
         {
-            "id_secao": 2126,
+            "id_secao": 2752,
             "etapas": [
                 {
-                    "id_etapa": 2916,
+                    "id_etapa": 3580,
                     "nome": "Procedimentos Complementares 2/2",
                     "questoes": [
                         {
-                            "id_questao_etapa": 14785,
+                            "id_questao_etapa": 18927,
                             "id_questao": 2844,
                             "nome": "A execução da atividade ocorreu conforme o planejado?",
                             "descricao": null,
@@ -496,7 +500,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14786,
+                            "id_questao_etapa": 18928,
                             "id_questao": 2845,
                             "nome": "Comentários e Observações",
                             "descricao": null,
@@ -515,8 +519,9 @@
                                             },
                                             "quando": {
                                                 "valor": true,
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 14785
+                                                "fonteIdQuestaoEtapa": 18927
                                             }
                                         }
                                     ],
@@ -537,7 +542,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14787,
+                            "id_questao_etapa": 18929,
                             "id_questao": 2846,
                             "nome": "Comentários e Observações",
                             "descricao": null,
@@ -556,8 +561,9 @@
                                             },
                                             "quando": {
                                                 "valor": false,
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 14785
+                                                "fonteIdQuestaoEtapa": 18927
                                             }
                                         }
                                     ],
@@ -578,7 +584,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14788,
+                            "id_questao_etapa": 18930,
                             "id_questao": 2847,
                             "nome": "Qual a data prevista de entrega final das informações de execução do edital?",
                             "descricao": null,
@@ -588,7 +594,23 @@
                             "opcao": null,
                             "config": {
                                 "comHora": false,
-                                "textoPergunta": "Qual a data prevista de entrega final das informações de execução do edital?"
+                                "dataMaxima": "2030-12-31",
+                                "dataMinima": "2024-01-01",
+                                "textoPergunta": "Qual a data prevista de entrega final das informações de execução do edital?",
+                                "regrasValidacao": [
+                                    {
+                                        "id": "2c597725-a9be-4ae7-8767-e7b47ba773fe",
+                                        "modo": "SIMPLES",
+                                        "valor": "2024-01-01",
+                                        "tipoRegra": "DATA_MINIMA"
+                                    },
+                                    {
+                                        "id": "cde31f2b-4559-4de0-9025-6b583ad91ac4",
+                                        "modo": "SIMPLES",
+                                        "valor": "2030-12-31",
+                                        "tipoRegra": "DATA_MAXIMA"
+                                    }
+                                ]
                             },
                             "sequencial": 4,
                             "mascara": null,
@@ -606,14 +628,14 @@
             ]
         },
         {
-            "id_secao": 2127,
+            "id_secao": 2753,
             "etapas": [
                 {
-                    "id_etapa": 2917,
+                    "id_etapa": 3581,
                     "nome": "Upload de arquivos",
                     "questoes": [
                         {
-                            "id_questao_etapa": 14789,
+                            "id_questao_etapa": 18931,
                             "id_questao": 2848,
                             "nome": "PDF com publicação do resultado no Diário Oficial ou meio oficial de comunicação, se houver",
                             "descricao": null,
@@ -640,7 +662,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14790,
+                            "id_questao_etapa": 18932,
                             "id_questao": 2849,
                             "nome": "Outros documentos",
                             "descricao": null,
@@ -670,7 +692,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14791,
+                            "id_questao_etapa": 18933,
                             "id_questao": 2850,
                             "nome": "Planilha de resultados",
                             "descricao": null,
@@ -698,7 +720,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14792,
+                            "id_questao_etapa": 18934,
                             "id_questao": 2851,
                             "nome": "Planilha/PDF de comissão avaliadora",
                             "descricao": null,
@@ -753,7 +775,7 @@
                                         "placeholder": "Categoria(s) ou grupo(s) de propostas analisadas pelo parecerista"
                                     }
                                 ],
-                                "minRows": 0,
+                                "minRows": 1,
                                 "buttonLabel": "Adicionar integrante",
                                 "textoPergunta": "Planilha/PDF de comissão avaliadora",
                                 "usePagination": false
@@ -770,7 +792,37 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 14793,
+                            "id_questao_etapa": 18935,
+                            "id_questao": 2078,
+                            "nome": "Comprovantes da comissão avaliadora",
+                            "descricao": null,
+                            "tipo_questao": "anexo",
+                            "tag": "planilha_pdf_de_comissao_avaliadora",
+                            "requerida": false,
+                            "opcao": null,
+                            "config": {
+                                "formatos": [
+                                    ".pdf",
+                                    ".xlsx",
+                                    ".xls",
+                                    ".csv"
+                                ],
+                                "multiplos": true,
+                                "textoPergunta": "Comprovantes da comissão avaliadora"
+                            },
+                            "sequencial": 5,
+                            "mascara": null,
+                            "placeholder": null,
+                            "opcao_contraria": null,
+                            "permite_inclusao_outros": null,
+                            "valor_minimo": null,
+                            "valor_maximo": null,
+                            "depende_de": null,
+                            "somente_leitura": false,
+                            "editavel": null
+                        },
+                        {
+                            "id_questao_etapa": 18936,
                             "id_questao": 2852,
                             "nome": "Declaração de responsabilidade e veracidade",
                             "descricao": null,
@@ -799,7 +851,7 @@
                             "config": {
                                 "textoPergunta": "Declaração de responsabilidade e veracidade"
                             },
-                            "sequencial": 5,
+                            "sequencial": 6,
                             "mascara": null,
                             "placeholder": null,
                             "opcao_contraria": null,

@@ -20,7 +20,7 @@ class ResultClientTest extends TestCase
 
     const REQUIRED_MISSING = [
         'message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Declarações com assinatura via certificado digital do govbr..',
-        'errors' => [['field' => 'questao:13934', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '13934']]],
+        'errors' => [['field' => 'questao:19164', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '19164']]],
         'error_count' => 1,
     ];
 
@@ -180,7 +180,7 @@ class ResultClientTest extends TestCase
 
         $this->assertFalse($result->accepted);
         $this->assertSame(422, $result->status);
-        $this->assertSame([['questionId' => 13934, 'field' => 'questao:13934', 'message' => 'Esta questão é obrigatória.']], $result->errors->fields);
+        $this->assertSame([['questionId' => 19164, 'field' => 'questao:19164', 'message' => 'Esta questão é obrigatória.']], $result->errors->fields);
         $this->assertStringContainsString('questões obrigatórias', $result->message);
     }
 
@@ -239,7 +239,7 @@ class ResultClientTest extends TestCase
 
     function testTheAlternativeFixturesAreValidJson()
     {
-        foreach (['modelo-planilha.com-planilha.json', 'estrutura.acao-9.json'] as $file) {
+        foreach (['modelo-planilha.com-planilha.json', 'modelo-planilha.acao-14.json', 'estrutura.versao-541.json', 'estrutura.acao-5.json', 'estrutura.acao-9.json', 'estrutura.acao-14.json'] as $file) {
             $this->assertIsArray(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $file), true), $file);
         }
     }

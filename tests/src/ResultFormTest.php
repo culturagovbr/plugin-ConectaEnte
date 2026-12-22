@@ -13,9 +13,9 @@ use Tests\Abstract\TestCase;
 class ResultFormTest extends TestCase
 {
     const SPREADSHEET_UPLOAD = 14170;
-    const TEC_SPREADSHEET = 13930;
+    const TEC_SPREADSHEET = 19159;
     const OPTIONAL_ATTACHMENT = 14167;
-    const REQUIRED_ATTACHMENT = 13931;
+    const REQUIRED_ATTACHMENT = 19160;
     const TEXT = 14148;
 
     function testWithTheSpreadsheetItsQuestionIsNotDemanded()

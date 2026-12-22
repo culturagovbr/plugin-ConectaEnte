@@ -6,11 +6,11 @@
         "codigo": "1.1",
         "nome": "1.1 Fomento Cultural"
     },
-    "forma_execucao": "fe_tec",
+    "forma_execucao": "Execução cultural",
     "possui_planilha": true,
     "motivo": null,
     "modelo": "fomento_cultural_tec",
-    "nome_modelo": "Ação 1.1 - Fomento cultural, modalidade TEC",
+    "nome_modelo": "Ação 1.1: Fomento cultural, modalidade TEC, termo de fomento ou termo de colaboração",
     "campos": [
         {
             "ordem": 1,
@@ -26,6 +26,7 @@
                 "Pessoa Jurídica sem fins lucrativos (OSCs)",
                 "Grupo ou coletivo sem constituição jurídica"
             ],
+            "separador": null,
             "observacao": null
         },
         {
@@ -36,7 +37,8 @@
             "obrigatoriedade": "condicional",
             "condicao": "Em caso de pessoa jurídica ou MEI",
             "opcoes": null,
-            "observacao": null
+            "separador": null,
+            "observacao": "Validar CNPJ"
         },
         {
             "ordem": 3,
@@ -46,22 +48,24 @@
             "obrigatoriedade": "obrigatorio",
             "condicao": null,
             "opcoes": null,
-            "observacao": "Do contemplado ou do representante do coletivo ou da pessoa jurídica"
+            "separador": null,
+            "observacao": "Do contemplado ou representante do coletivo/pessoa jurídica; validar CPF"
         },
         {
             "ordem": 4,
             "coluna": "nome_contemplado",
             "nome": "Nome do contemplado ou razão social",
             "tipo": "texto",
-            "obrigatoriedade": "opcional",
+            "obrigatoriedade": "obrigatorio",
             "condicao": null,
             "opcoes": null,
+            "separador": null,
             "observacao": null
         },
         {
             "ordem": 5,
             "coluna": "cota",
-            "nome": "Ampla concorrência ou cota",
+            "nome": "Ampla concorrência ou cota (especificar tipo de cota)",
             "tipo": "lista",
             "obrigatoriedade": "obrigatorio",
             "condicao": null,
@@ -72,6 +76,7 @@
                 "Reserva de vagas para pessoas com deficiência",
                 "Reserva de vagas para outros grupos"
             ],
+            "separador": null,
             "observacao": null
         },
         {
@@ -88,6 +93,7 @@
                 "Amarela",
                 "Indígena"
             ],
+            "separador": null,
             "observacao": null
         },
         {
@@ -107,6 +113,7 @@
                 "Sim, múltipla",
                 "Sim, outra"
             ],
+            "separador": null,
             "observacao": null
         },
         {
@@ -117,7 +124,8 @@
             "obrigatoriedade": "obrigatorio",
             "condicao": null,
             "opcoes": null,
-            "observacao": null
+            "separador": null,
+            "observacao": "Validar valor monetário"
         },
         {
             "ordem": 9,
@@ -156,16 +164,65 @@
                 "Teatro",
                 "Outros"
             ],
+            "separador": null,
             "observacao": null
         },
         {
             "ordem": 10,
             "coluna": "entrega_prevista",
             "nome": "Entrega prevista (principal)",
-            "tipo": "a_definir",
-            "obrigatoriedade": "nao_informado",
+            "tipo": "lista",
+            "obrigatoriedade": "obrigatorio",
             "condicao": null,
-            "opcoes": null,
+            "opcoes": [
+                "Álbum musical",
+                "Aplicativo / Software",
+                "Apresentação ao vivo / Show",
+                "Aquisição de acervos e bens culturais",
+                "Arte gráfica / Desenho / Gravura / Ilustração",
+                "Artesanato",
+                "Artigo / Ensaio",
+                "Audiolivro",
+                "Aula / Palestra / Conferência",
+                "Blog / Site",
+                "Caderno / Cartilha / Apostila",
+                "Circulação / Turnê",
+                "Coleção",
+                "Congresso / Encontro / Seminário / Simpósio",
+                "Curso / Oficina / Workshop",
+                "Desfile",
+                "Digitalização de acervos",
+                "Livro",
+                "Livro eletrônico (e-Book)",
+                "Ensaio fotográfico",
+                "Escultura",
+                "Espetáculo cênico",
+                "Feira",
+                "Exibição / Exposição",
+                "Festa Popular",
+                "Festival / Mostra",
+                "Filme de curta-metragem",
+                "Filme de longa-metragem",
+                "Filme de média-metragem ou telefilme",
+                "Grafitti/Mural",
+                "Intercâmbio",
+                "Instalação artística / videoarte",
+                "Jogo eletrônico",
+                "Licenciamento",
+                "Manutenção de grupos / iniciativas / espaços culturais",
+                "Melhoria em espaço cultural",
+                "Pesquisa",
+                "Plataforma digital",
+                "Podcast/ Programa de TV ou Rádio",
+                "Residência Artística",
+                "Revista / Jornal / Periódico",
+                "Roteiro de filme ou episódio",
+                "Sarau / Slam",
+                "Série / websérie",
+                "Videoclipe / Álbum visual",
+                "Outros"
+            ],
+            "separador": null,
             "observacao": null
         }
     ]

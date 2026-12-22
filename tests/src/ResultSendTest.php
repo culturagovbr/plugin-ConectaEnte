@@ -236,7 +236,7 @@ class ResultSendTest extends TestCase
         $structure = json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true);
         $opportunity = $this->readyEdital(structure: $structure);
 
-        $this->assertContains(13930, $this->resultService()->stateOf($opportunity)->form['dispensed'], 'A planilha de TEC vem em linhas e não leva a marca de obrigatória.');
+        $this->assertContains(19159, $this->resultService()->stateOf($opportunity)->form['dispensed'], 'A planilha de TEC vem em linhas e não leva a marca de obrigatória.');
     }
 
     function testWithTheSpreadsheetTheEditalCompletesWithoutItsFile()
@@ -515,7 +515,7 @@ class ResultSendTest extends TestCase
     {
         $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
         $this->app->hook('conectaente.resultPayload', function ($opportunity, &$payload) {
-            $payload['respostas'][] = ['id_par_questao' => 13933, 'resposta' => ['resposta' => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25']]]];
+            $payload['respostas'][] = ['id_par_questao' => 19162, 'resposta' => ['resposta' => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25']]]];
         });
 
         try {

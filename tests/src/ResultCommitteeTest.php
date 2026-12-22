@@ -14,14 +14,14 @@ use Tests\ConectaEnte\Traits\PublicationRequirementsFixtures;
 use Tests\Traits\UserDirector;
 
 /**
- * A comissão avaliadora do edital na questão 13933, com o CPF guardado no servidor.
+ * A comissão avaliadora do edital na questão 19162, com o CPF guardado no servidor.
  */
 class ResultCommitteeTest extends TestCase
 {
     use PublicationRequirementsFixtures;
     use UserDirector;
 
-    const COMMITTEE = 13933;
+    const COMMITTEE = 19162;
     const CPF = '529.982.247-25';
 
     function testTheQuestionOpensWithTheValuersOfTheEdital()
@@ -159,10 +159,10 @@ class ResultCommitteeTest extends TestCase
         $hired = [['nome_razao_social' => 'Contratada Teste']];
         $member = [['nome' => 'Avaliadora Teste', 'cpf' => self::CPF, 'vinculo' => '', 'categoria_grupo' => '']];
 
-        $errors = $this->answers()->save($this->reloaded($opportunity), $form, [14784 => $hired, 14792 => $member]);
+        $errors = $this->answers()->save($this->reloaded($opportunity), $form, [18926 => $hired, 18934 => $member]);
 
-        $this->assertSame([14784], array_keys($errors));
-        $this->assertSame([14792], array_keys($this->answers()->saved($this->reloaded($opportunity))['answers']));
+        $this->assertSame([18926], array_keys($errors));
+        $this->assertSame([18934], array_keys($this->answers()->saved($this->reloaded($opportunity))['answers']));
     }
 
     function testTheInvalidCellIsStillRefused()

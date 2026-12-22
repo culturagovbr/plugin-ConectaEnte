@@ -16,7 +16,7 @@ use Tests\Traits\RegistrationDirector;
 use Tests\Traits\RequestFactory;
 
 /**
- * As respostas do formulário de resultado, sobre a estrutura 541 da ação 1.1.
+ * As respostas do formulário de resultado, sobre a estrutura 692 da ação 1.1.
  */
 class ResultAnswersTest extends TestCase
 {
@@ -25,12 +25,12 @@ class ResultAnswersTest extends TestCase
     use RequestFactory;
     use SendQueue;
 
-    const ENROLLED = 13918;
-    const AWARDED = 13919;
-    const TRANSFERRED = 13920;
-    const CATEGORIES = 13922;
-    const EXECUTION_FORM = 13915;
-    const DECLARATIONS = 13934;
+    const ENROLLED = 19147;
+    const AWARDED = 19148;
+    const TRANSFERRED = 19149;
+    const CATEGORIES = 19151;
+    const EXECUTION_FORM = 19144;
+    const DECLARATIONS = 19164;
 
     private ?ResultForm $form = null;
 
@@ -66,9 +66,9 @@ class ResultAnswersTest extends TestCase
 
         $mirrored = $this->answers()->mirrored($opportunity, $this->form());
 
-        $this->assertSame($opportunity->name, $mirrored[13916]);
-        $this->assertSame(\ConectaEnte\Payload\OpportunityPayload::objectDetail($opportunity), $mirrored[13917]);
-        $this->assertArrayNotHasKey(13916, $this->answers()->computed($opportunity, $this->form()), 'Calculada iria no envio; o espelho é só da tela.');
+        $this->assertSame($opportunity->name, $mirrored[19145]);
+        $this->assertSame(\ConectaEnte\Payload\OpportunityPayload::objectDetail($opportunity), $mirrored[19146]);
+        $this->assertArrayNotHasKey(19145, $this->answers()->computed($opportunity, $this->form()), 'Calculada iria no envio; o espelho é só da tela.');
         $this->assertArrayNotHasKey(self::EXECUTION_FORM, $mirrored);
     }
 
@@ -91,8 +91,8 @@ class ResultAnswersTest extends TestCase
         $rows = $this->answers()->computed($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
 
         $this->assertSame([
-            ['categoria' => 'Faixa A', 'quantidade_contemplados' => 1, 'valor_individual' => 5000.0],
-            ['categoria' => 'Faixa B', 'quantidade_contemplados' => 0, 'valor_individual' => 10000.0],
+            ['categoria' => 'Faixa A', 'quantidade_contemplados' => 1, 'valor_individual' => 5000.0, 'valor_total_categoria' => 5000.0],
+            ['categoria' => 'Faixa B', 'quantidade_contemplados' => 0, 'valor_individual' => 10000.0, 'valor_total_categoria' => 0.0],
         ], $rows);
     }
 
@@ -104,7 +104,7 @@ class ResultAnswersTest extends TestCase
 
         $rows = $this->answers()->computed($this->reloaded($opportunity), $this->form())[self::CATEGORIES];
 
-        $this->assertSame([['categoria' => $opportunity->name, 'quantidade_contemplados' => 2, 'valor_individual' => 7500.0]], $rows);
+        $this->assertSame([['categoria' => $opportunity->name, 'quantidade_contemplados' => 2, 'valor_individual' => 7500.0, 'valor_total_categoria' => 15000.0]], $rows);
     }
 
     function testWithoutAwardedTheSingleRowStaysOut()
@@ -112,7 +112,7 @@ class ResultAnswersTest extends TestCase
         $opportunity = $this->readyOpportunity();
         $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::TRANSFERRED => 15000]);
 
-        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->computed($this->reloaded($opportunity), $this->form()), 'A 13922 é opcional: sem contemplados, fica fora do corpo.');
+        $this->assertArrayNotHasKey(self::CATEGORIES, $this->answers()->computed($this->reloaded($opportunity), $this->form()), 'A 19151 é opcional: sem contemplados, fica fora do corpo.');
     }
 
     function testTheValidAnswersAreSavedAndTheRefusedOnesComeBackWithTheReason()
@@ -128,7 +128,7 @@ class ResultAnswersTest extends TestCase
         $this->assertSame([self::ENROLLED, 999999], array_keys($errors));
         $saved = $this->answers()->saved($this->reloaded($opportunity));
         $this->assertSame([self::TRANSFERRED => 15000], $saved['answers'], 'A recusada não derruba a válida.');
-        $this->assertSame(541, $saved['versionId']);
+        $this->assertSame(692, $saved['versionId']);
     }
 
     function testAnswersFromAnotherVersionAreStale()
@@ -202,13 +202,12 @@ class ResultAnswersTest extends TestCase
     private function everyRequiredAnswer(): array
     {
         return [
-            self::EXECUTION_FORM => 'fe_tec',
             self::TRANSFERRED => 15000,
-            13921 => ['heteroidentificacao'],
-            13923 => true,
-            13924 => '2026-12-15',
-            13925 => 'Execução realizada conforme o planejado.',
-            13933 => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25', 'vinculo' => 'servidor público', 'categoria_grupo' => 'Todas as propostas']],
+            19150 => ['heteroidentificacao'],
+            19152 => true,
+            19153 => '2026-12-15',
+            19154 => 'Execução realizada conforme o planejado.',
+            19162 => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25', 'vinculo' => 'servidor público', 'categoria_grupo' => 'Todas as propostas']],
             self::DECLARATIONS => ['declaracao_integral'],
         ];
     }
