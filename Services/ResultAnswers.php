@@ -71,7 +71,7 @@ final class ResultAnswers
         return array_filter($values);
     }
 
-    /** @return array{versionId: ?int, answers: array<int, mixed>} */
+    /** @return array{versionId: ?int, answers: array<int, mixed>, questions: array<int, array>, notCarried: list<array>} o metadado como foi gravado */
     public function saved(Opportunity $opportunity): array
     {
         // só a propriedade passa pelo tipo json, e ele decodifica como objeto
@@ -81,7 +81,47 @@ final class ResultAnswers
         return [
             'versionId' => isset($stored['versionId']) ? (int) $stored['versionId'] : null,
             'answers' => (array) ($stored['answers'] ?? []),
+            'questions' => (array) ($stored['questions'] ?? []),
+            'notCarried' => (array) ($stored['notCarried'] ?? []),
         ];
+    }
+
+    /** @return array<int, mixed> as respostas gravadas, nas questões da versão em vigor */
+    public function current(Opportunity $opportunity, ResultForm $form): array
+    {
+        return $this->carried($opportunity, $form)['answers'];
+    }
+
+    /** @return list<array{name: ?string, reason: string}> as respostas que a troca de versão deixou para trás */
+    public function notCarried(Opportunity $opportunity, ResultForm $form): array
+    {
+        $lost = array_filter($this->carried($opportunity, $form)['lost'], fn($entry) => !ResultValidator::isEmpty($entry['answer']));
+
+        return $this->isStale($opportunity, $form) ? array_values(array_map(fn($entry) => ['name' => $entry['name'], 'reason' => $entry['reason']], $lost)) : $this->saved($opportunity)['notCarried'];
+    }
+
+    /** Grava o conjunto das respostas, com o que identifica cada questão na próxima versão do formulário. */
+    public function store(Opportunity $opportunity, ResultForm $form, array $answers): void
+    {
+        $questions = array_map(
+            fn($question) => ['id_questao' => $question['id_questao'] ?? null, 'tipo' => $question['tipo_questao'] ?? null, 'nome' => $question['nome'] ?? null],
+            array_intersect_key($form->questions(), $answers),
+        );
+
+        // a atribuição passa pelo serializador do tipo json; setMetadata gravaria o array cru
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => $form->versionId(), 'answers' => $answers, 'questions' => $questions, 'notCarried' => $this->notCarried($opportunity, $form)];
+        // saveMetadata, nunca save: salvar a oportunidade selada a reenviaria
+        $opportunity->saveMetadata();
+    }
+
+    /** Esquece o aviso do que não foi aproveitado; quem chama grava o metadado. */
+    public function dismissNotCarried(Opportunity $opportunity): void
+    {
+        $saved = $this->saved($opportunity);
+
+        if ($saved['notCarried']) {
+            $opportunity->{CultBrMetadata::RESULT_FORM} = ['notCarried' => []] + $saved;
+        }
     }
 
     /**
@@ -92,7 +132,7 @@ final class ResultAnswers
     public function save(Opportunity $opportunity, ResultForm $form, array $answers): array
     {
         $computed = $this->computed($opportunity, $form);
-        $kept = array_intersect_key($this->saved($opportunity)['answers'], $form->questions());
+        $kept = array_intersect_key($this->current($opportunity, $form), $form->questions());
         $answers = $this->committee->toStore($opportunity, $form, $answers, $kept);
         $complete = $this->withTables($this->committee->complete($answers, $form), $form, fn($table, $rows) => $table->completed($rows));
         $committeeIds = $form->committeeIds();
@@ -115,10 +155,7 @@ final class ResultAnswers
             }
         }
 
-        // a atribuição passa pelo serializador do tipo json; setMetadata gravaria o array cru
-        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => $form->versionId(), 'answers' => $kept];
-        // saveMetadata, nunca save: salvar a oportunidade selada a reenviaria
-        $opportunity->saveMetadata();
+        $this->store($opportunity, $form, $kept);
 
         return $errors;
     }
@@ -151,13 +188,13 @@ final class ResultAnswers
     /** @return array<int, mixed> as respostas gravadas como a tela as mostra */
     public function forScreen(Opportunity $opportunity, ResultForm $form): array
     {
-        return $this->withTables($this->committee->forScreen($this->saved($opportunity)['answers'], $form), $form, fn($table, $rows) => $table->fitted($rows));
+        return $this->withTables($this->committee->forScreen($this->current($opportunity, $form), $form), $form, fn($table, $rows) => $table->fitted($rows));
     }
 
     /** @return array<int, mixed> as respostas como vão ao CultBR: as gravadas, e a sugestão nas tabelas de categorias não tocadas */
     public function toSend(Opportunity $opportunity, ResultForm $form): array
     {
-        $answers = $this->saved($opportunity)['answers'];
+        $answers = $this->current($opportunity, $form);
 
         return $this->withTables($this->committee->complete($answers, $form) + $this->categories($opportunity, $form, $answers), $form, fn($table, $rows) => $table->fitted($rows));
     }
@@ -165,7 +202,7 @@ final class ResultAnswers
     /** @return array<int, list<array>> como abrem as tabelas ainda sem resposta: a comissão do edital, as categorias e as linhas publicadas */
     public function prefilled(Opportunity $opportunity, ResultForm $form): array
     {
-        $answers = $this->saved($opportunity)['answers'];
+        $answers = $this->current($opportunity, $form);
         $published = array_filter(array_map(fn($table) => $table->blankRows(), $form->tables()));
 
         $categories = $this->withTables($this->categories($opportunity, $form, $answers), $form, fn($table, $rows) => $table->completed($rows));
@@ -174,9 +211,9 @@ final class ResultAnswers
     }
 
     /** A marca das respostas gravadas, para a tela provar que as mostrava ao pedir o envio. */
-    public function revision(Opportunity $opportunity): string
+    public function revision(Opportunity $opportunity, ResultForm $form): string
     {
-        $answers = $this->saved($opportunity)['answers'];
+        $answers = $this->current($opportunity, $form);
         ksort($answers);
 
         return md5(json_encode($answers));
@@ -188,6 +225,44 @@ final class ResultAnswers
         $versionId = $this->saved($opportunity)['versionId'];
 
         return $versionId !== null && $versionId !== $form->versionId();
+    }
+
+    /** @return array{answers: array<int, mixed>, lost: list<array{answer: mixed, name: ?string, reason: string}>} */
+    private function carried(Opportunity $opportunity, ResultForm $form): array
+    {
+        $saved = $this->saved($opportunity);
+
+        if (!$this->isStale($opportunity, $form)) {
+            return ['answers' => $saved['answers'], 'lost' => []];
+        }
+
+        $successors = array_column(array_map(fn($id, $question) => ['id' => $id] + $question, array_keys($form->questions()), $form->questions()), null, 'id_questao');
+        $answers = $lost = [];
+
+        foreach ($saved['answers'] as $id => $answer) {
+            $question = $saved['questions'][$id] ?? null;
+            $successor = $successors[$question['id_questao'] ?? ''] ?? null;
+            $reason = $this->reasonNotToCarry($form, $question, $successor);
+
+            if ($reason) {
+                $lost[] = ['answer' => $answer, 'name' => $question['nome'] ?? null, 'reason' => $reason];
+            } else {
+                $answers[$successor['id']] = $answer;
+            }
+        }
+
+        return ['answers' => $answers, 'lost' => $lost];
+    }
+
+    private function reasonNotToCarry(ResultForm $form, ?array $question, ?array $successor): ?string
+    {
+        return match (true) {
+            !$question => i::__('Não se sabe a qual questão a resposta pertencia.'),
+            !$successor => i::__('A questão saiu do formulário.'),
+            $successor['tipo_questao'] !== $question['tipo'] => i::__('A questão mudou de tipo.'),
+            $form->isReadOnly($successor) || $form->isAutomatic($successor) => i::__('A questão deixou de ser respondida pelo gestor.'),
+            default => null,
+        };
     }
 
     private function withTables(array $answers, ResultForm $form, callable $complete): array
@@ -297,7 +372,7 @@ final class ResultAnswers
 
     private function transferredAnswer(Opportunity $opportunity, ResultForm $form): ?float
     {
-        $answers = $this->saved($opportunity)['answers'];
+        $answers = $this->current($opportunity, $form);
 
         foreach ($form->questions() as $id => $question) {
             if ($form->isSuggested($question) && is_numeric($answers[$id] ?? null)) {

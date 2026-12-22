@@ -302,6 +302,18 @@ class ResultSendTest extends TestCase
         $this->assertSame(403, $this->send($this->requestFactory->POST('conectaente', 'resultSend', [$opportunity->id], [], ajax: true)));
     }
 
+    function testTheAcceptedResultClosesTheNoticeOfTheAnswersLeftBehind()
+    {
+        $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
+        $lost = ['notCarried' => [['name' => 'Questão', 'reason' => 'A questão saiu do formulário.']]];
+        $opportunity->{CultBrMetadata::RESULT_FORM} = $lost + Plugin::instance()->resultAnswers()->saved($opportunity);
+        $opportunity->saveMetadata();
+
+        $this->runSend($this->reloaded($opportunity));
+
+        $this->assertSame([], Plugin::instance()->resultAnswers()->saved($this->reloaded($opportunity))['notCarried']);
+    }
+
     function testWithoutAPublishedResultTheSendIsTheFinal()
     {
         $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);

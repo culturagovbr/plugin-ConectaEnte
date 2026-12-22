@@ -106,7 +106,7 @@ final class ResultService
             'unavailableAttachments' => $form->unavailableAttachmentIds(),
             'lastSend' => $this->lastSend($opportunity, $form),
             'answers' => (object) $answers->forScreen($opportunity, $form),
-            'revision' => $answers->revision($opportunity),
+            'revision' => $answers->revision($opportunity, $form),
             'prefilled' => (object) $answers->prefilled($opportunity, $form),
             'unfit' => (object) $answers->unfit($opportunity, $form),
             'computed' => (object) $answers->computed($opportunity, $form),
@@ -114,6 +114,7 @@ final class ResultService
             'mirrored' => (object) $answers->mirrored($opportunity, $form),
             'missing' => $answers->missing($opportunity, $form),
             'stale' => $answers->isStale($opportunity, $form),
+            'notCarried' => $answers->notCarried($opportunity, $form),
             'spreadsheetPending' => $this->plugin->resultRows()->pendingRowCount($opportunity),
         ], $sendState, $published);
     }
@@ -260,9 +261,11 @@ final class ResultService
             return ['_' => sprintf(i::__('O formulário de resultado não está disponível (%s).'), $state->state)];
         }
 
-        $before = $this->plugin->resultAnswers()->saved($opportunity)['answers'];
-        $errors = $this->plugin->resultAnswers()->save($opportunity, $this->formOf($opportunity, $state->structure), $answers);
-        $after = $this->plugin->resultAnswers()->saved($opportunity)['answers'];
+        $form = $this->formOf($opportunity, $state->structure);
+        $resultAnswers = $this->plugin->resultAnswers();
+        $before = $resultAnswers->current($opportunity, $form);
+        $errors = $resultAnswers->save($opportunity, $form, $answers);
+        $after = $resultAnswers->current($opportunity, $form);
         $this->settleRefusals($opportunity, 'fields', fn($field) => isset($field['questionId']) && json_encode($before[$field['questionId']] ?? null) !== json_encode($after[$field['questionId']] ?? null));
 
         return $errors;

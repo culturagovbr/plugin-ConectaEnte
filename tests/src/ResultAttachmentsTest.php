@@ -24,6 +24,7 @@ class ResultAttachmentsTest extends TestCase
     use RequestFactory;
 
     const BOLSA_SPREADSHEET = 19160;
+    const OLD_BOLSA_SPREADSHEET = 13931;
     const TEC_SPREADSHEET = 19159;
     const REQUIRED_SPREADSHEET = 19256;
     const EXECUTION_FORM = 19144;
@@ -79,6 +80,17 @@ class ResultAttachmentsTest extends TestCase
 
         $this->assertArrayNotHasKey(self::BOLSA_SPREADSHEET, Plugin::instance()->resultAnswers()->saved($this->reloaded($opportunity))['answers']);
         $this->assertNull($this->app->repo(OpportunityFile::class)->find($fileId));
+    }
+
+    function testTheFileFollowsItsQuestionToTheNewVersion()
+    {
+        $opportunity = $this->attachedInThePreviousVersion();
+        $file = $this->attachments()->files($opportunity, $this->form())[self::BOLSA_SPREADSHEET][0];
+
+        $this->attachments()->attach($opportunity, $this->form(), self::TEC_SPREADSHEET, $this->upload('outra.csv'));
+
+        $this->assertSame($file['fileId'], $this->attachments()->files($this->reloaded($opportunity), $this->form())[self::BOLSA_SPREADSHEET][0]['fileId']);
+        $this->assertNotNull($this->app->repo(OpportunityFile::class)->find($file['fileId']));
     }
 
     function testAVisibleRequiredAttachmentIsMissingAndTheDispensedOneIsNot()
@@ -164,6 +176,20 @@ class ResultAttachmentsTest extends TestCase
         $this->assertCount(1, $found);
         $this->assertStringNotContainsString('planilha-com-nome', json_encode($found));
         $this->assertStringNotContainsString('planilha-com-nome', json_encode($legacy), 'O formato antigo da API também não.');
+    }
+
+    private function attachedInThePreviousVersion(): Opportunity
+    {
+        $previous = new ResultForm($this->structure('estrutura.versao-541.json'));
+        $opportunity = $this->edital();
+        $this->assertNull($this->attachments()->attach($opportunity, $previous, self::OLD_BOLSA_SPREADSHEET, $this->upload('planilha.csv')));
+
+        return $this->reloaded($opportunity);
+    }
+
+    private function structure(string $fixture): array
+    {
+        return json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $fixture), true);
     }
 
     private function edital(): Opportunity

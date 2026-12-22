@@ -37,6 +37,10 @@ class ResultAnswersTest extends TestCase
     const COMMENT_NOT_AS_PLANNED = 19155;
     const ATTACHMENT = 19156;
     const AWARDED_BY_GROUP = 19029;
+    const OLD_EXECUTION_FORM = 13915;
+    const OLD_TRANSFERRED = 13920;
+    const OLD_QUOTAS = 13921;
+    const OLD_COMMENT = 13925;
     const RENAMED_CATEGORIES = 19247;
     const RANGES = [['label' => 'Faixa A', 'limit' => 2, 'value' => 10000], ['label' => 'Faixa B', 'limit' => 2, 'value' => 20000]];
 
@@ -224,7 +228,7 @@ class ResultAnswersTest extends TestCase
     {
         $form = new ResultForm($this->structure('estrutura.versao-541.json'));
 
-        $this->assertSame([13915], array_keys($this->answers()->unfit($this->stored([13915 => 'fe_que_saiu']), $form)));
+        $this->assertSame([13915], array_keys($this->answers()->unfit($this->stored([13915 => 'fe_que_saiu'], $form->versionId()), $form)));
     }
 
     function testWhatTheManagerCannotEditIsNeverPointedOut()
@@ -281,7 +285,7 @@ class ResultAnswersTest extends TestCase
     function testTheFixedRowsStoredWithoutTheIdAreShownAndSentComplete()
     {
         $form = new ResultForm($this->structure('estrutura.acao-5.json'));
-        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 5, ['grupo' => '', 'quantidade' => 1])]);
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 5, ['grupo' => '', 'quantidade' => 1])], $form->versionId());
 
         foreach ([$this->answers()->forScreen($opportunity, $form), $this->answers()->toSend($opportunity, $form)] as $answers) {
             $this->assertSame('Contemplados em ampla concorrência', $answers[self::AWARDED_BY_GROUP][0]['grupo']);
@@ -293,7 +297,7 @@ class ResultAnswersTest extends TestCase
     function testTheMissingFixedRowsKeepTheQuestionPending()
     {
         $form = new ResultForm($this->structure('estrutura.acao-5.json'));
-        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 3, ['grupo' => '', 'quantidade' => 1])]);
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 3, ['grupo' => '', 'quantidade' => 1])], $form->versionId());
 
         $this->assertContains(self::AWARDED_BY_GROUP, $this->answers()->missing($opportunity, $form));
         $this->assertStringContainsString('Linha 4, Quantidade', $this->answers()->unfit($opportunity, $form)[self::AWARDED_BY_GROUP]);
@@ -302,11 +306,80 @@ class ResultAnswersTest extends TestCase
     function testTheEmptiedTableOpensAgainWithoutBecomingAnAnswer()
     {
         $form = new ResultForm($this->structure('estrutura.acao-5.json'));
-        $opportunity = $this->stored([self::AWARDED_BY_GROUP => []]);
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => []], $form->versionId());
 
         $this->assertSame([], $this->answers()->toSend($opportunity, $form)[self::AWARDED_BY_GROUP]);
         $this->assertCount(5, $this->answers()->prefilled($opportunity, $form)[self::AWARDED_BY_GROUP]);
         $this->assertContains(self::AWARDED_BY_GROUP, $this->answers()->missing($opportunity, $form));
+    }
+
+    function testTheAnswerFollowsItsQuestionToTheNewVersion()
+    {
+        $opportunity = $this->savedInThePreviousVersion([self::OLD_TRANSFERRED => 15000, self::OLD_COMMENT => 'Texto']);
+        $saved = $this->answers()->saved($opportunity);
+
+        $this->assertSame(['id_questao' => 1840, 'tipo' => 'moeda', 'nome' => 'Valor total repassado do edital'], $saved['questions'][self::OLD_TRANSFERRED]);
+        $this->assertEquals([self::TRANSFERRED => 15000, self::COMMENT_AS_PLANNED => 'Texto'], $this->answers()->forScreen($opportunity, $this->form()), 'Antes de qualquer gravação.');
+        $this->assertEquals([self::TRANSFERRED => 15000, self::COMMENT_AS_PLANNED => 'Texto'], $this->answers()->toSend($opportunity, $this->form()));
+
+        $this->answers()->save($opportunity, $this->form(), [self::COMMENT_AS_PLANNED => 'Outro texto']);
+
+        $opportunity = $this->reloaded($opportunity);
+        $this->assertFalse($this->answers()->isStale($opportunity, $this->form()));
+        $this->assertEquals([self::TRANSFERRED => 15000, self::COMMENT_AS_PLANNED => 'Outro texto'], $this->answers()->saved($opportunity)['answers']);
+        $this->assertSame([], $this->answers()->notCarried($opportunity, $this->form()));
+    }
+
+    function testWhatDoesNotFollowIsListedWithTheReasonUntilTheResultIsAccepted()
+    {
+        $structure = $this->structure('estrutura.json');
+        $this->changeQuestion($structure, self::TRANSFERRED, ['tipo_questao' => 'texto']);
+        $this->changeQuestion($structure, self::COMMENT_AS_PLANNED, ['id_questao' => 99999]);
+        $form = new ResultForm($structure);
+        $opportunity = $this->savedInThePreviousVersion([self::OLD_TRANSFERRED => 15000, self::OLD_COMMENT => 'Texto', self::OLD_EXECUTION_FORM => 'fe_tec', self::OLD_QUOTAS => []]);
+        $lost = [
+            ['name' => 'Valor total repassado do edital', 'reason' => 'A questão mudou de tipo.'],
+            ['name' => 'Comentários e Observações', 'reason' => 'A questão saiu do formulário.'],
+            ['name' => 'Forma de Execução da Atividade', 'reason' => 'A questão deixou de ser respondida pelo gestor.'],
+        ];
+
+        $this->assertEqualsCanonicalizing($lost, $this->answers()->notCarried($opportunity, $form));
+        $this->assertSame([self::QUOTAS => []], $this->answers()->forScreen($opportunity, $form), 'A mesma tag com outro id_questao é outra questão.');
+
+        $this->answers()->save($opportunity, $form, [self::AS_PLANNED => true]);
+        $this->answers()->save($this->reloaded($opportunity), $form, [self::AS_PLANNED => false]);
+        $opportunity = $this->reloaded($opportunity);
+        $this->assertEqualsCanonicalizing($lost, $this->answers()->notCarried($opportunity, $form));
+
+        $this->answers()->dismissNotCarried($opportunity);
+        $opportunity->saveMetadata();
+        $opportunity = $this->reloaded($opportunity);
+        $this->assertSame([], $this->answers()->notCarried($opportunity, $form));
+        $this->assertFalse($this->answers()->saved($opportunity)['answers'][self::AS_PLANNED]);
+    }
+
+    function testTheAnswerThatFollowsAndDoesNotFitAsksForCorrection()
+    {
+        $structure = $this->structure('estrutura.json');
+        $this->changeQuestion($structure, self::COMMENT_AS_PLANNED, ['config' => ['limiteCaracteres' => 3], 'regras_exibicao' => null]);
+        $opportunity = $this->savedInThePreviousVersion([self::OLD_COMMENT => 'Texto']);
+
+        $this->assertStringContainsString('no máximo 3', $this->answers()->unfit($opportunity, new ResultForm($structure))[self::COMMENT_AS_PLANNED]);
+    }
+
+    function testAnswersWithoutTheIdentityOfTheQuestionOnlyLiveInTheirVersion()
+    {
+        $opportunity = $this->readyOpportunity();
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => 541, 'answers' => [self::OLD_TRANSFERRED => 15000, self::OLD_COMMENT => '']];
+        $opportunity->saveMetadata();
+        $opportunity = $this->reloaded($opportunity);
+        $previous = new ResultForm($this->structure('estrutura.versao-541.json'));
+
+        $this->assertSame([], $this->answers()->forScreen($opportunity, $this->form()));
+        $this->assertSame([['name' => null, 'reason' => 'Não se sabe a qual questão a resposta pertencia.']], $this->answers()->notCarried($opportunity, $this->form()));
+
+        $this->answers()->save($opportunity, $previous, [self::OLD_COMMENT => 'Texto']);
+        $this->assertSame(1840, $this->answers()->saved($this->reloaded($opportunity))['questions'][self::OLD_TRANSFERRED]['id_questao']);
     }
 
     function testAnswersFromAnotherVersionAreStale()
@@ -419,10 +492,27 @@ class ResultAnswersTest extends TestCase
         }
     }
 
-    private function stored(array $answers): Opportunity
+    private function savedInThePreviousVersion(array $answers): Opportunity
     {
         $opportunity = $this->readyOpportunity();
-        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => 692, 'answers' => $answers];
+        $this->answers()->store($opportunity, new ResultForm($this->structure('estrutura.versao-541.json')), $answers);
+
+        return $this->reloaded($opportunity);
+    }
+
+    private function changeQuestion(array &$structure, int $id, array $changes): void
+    {
+        array_walk($structure['secoes'], function (&$section) use ($id, $changes) {
+            foreach ($section['etapas'] as &$step) {
+                $step['questoes'] = array_map(fn($question) => $question['id_questao_etapa'] === $id ? $changes + $question : $question, $step['questoes']);
+            }
+        });
+    }
+
+    private function stored(array $answers, int $versionId = 692): Opportunity
+    {
+        $opportunity = $this->readyOpportunity();
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => $versionId, 'answers' => $answers];
         $opportunity->saveMetadata();
 
         return $this->reloaded($opportunity);

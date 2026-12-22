@@ -38,6 +38,15 @@ $this->import('
 
             <template v-if="!loading && isOpen">
                 <mc-alert v-if="result.stale" type="warning"><?php i::_e('O formulário do CultBR mudou desde a última gravação. Confira as respostas: as questões novas estão em branco.') ?></mc-alert>
+                <mc-alert v-if="result.notCarried?.length" type="warning">
+                    <template v-if="notCarried.length">
+                        <?php i::_e('Estas respostas não couberam na versão atual do formulário:') ?>
+                        <ul>
+                            <li v-for="(answer, index) in notCarried" :key="index">{{ answer.name }}: {{ answer.reason }}</li>
+                        </ul>
+                    </template>
+                    <p v-if="unidentifiedCount">{{ text('respostas_sem_questao', { total: unidentifiedCount }) }}</p>
+                </mc-alert>
 
                 <mc-card v-for="step in steps" :key="step.id_etapa">
                     <template #title>

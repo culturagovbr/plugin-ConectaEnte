@@ -57,7 +57,6 @@
                 answers: {},
                 // json por questão: o que esta tela já gravou e o que o servidor tem
                 saved: {},
-                stored: {},
                 errors: {},
                 loading: true,
                 loadFailed: false,
@@ -95,11 +94,13 @@
                 return Object.keys(this.answers).filter((id) => this.isAnswerable(id) && asJson(this.answers[id]) !== (id in this.saved ? this.saved[id] : asJson(null)));
             },
 
-            // em versão nova do formulário tudo volta ao validador
-            idsToSave() {
-                const outdated = this.result.stale ? Object.keys(this.stored).filter((id) => this.isAnswerable(id)) : [];
+            notCarried() {
+                return (this.result?.notCarried || []).filter((answer) => answer.name);
+            },
 
-                return [...new Set([...outdated, ...this.unsavedIds])];
+            // gravadas antes de o plugin guardar a qual questão pertenciam
+            unidentifiedCount() {
+                return (this.result?.notCarried || []).length - this.notCarried.length;
             },
 
             known() {
@@ -197,7 +198,6 @@
                     // o que já vem preenchido conta como gravado até mexerem
                     this.answers = JSON.parse(JSON.stringify(shownAnswers(this.result)));
                     this.saved = jsonByQuestion(this.answers);
-                    this.stored = jsonByQuestion(this.result.answers);
                 } catch (error) {
                     this.loadFailed = true;
                 } finally {
@@ -222,7 +222,7 @@
 
             // só o que mudou: o formulário inteiro passaria por cima da edição de outra guia
             async saveEdited() {
-                const edited = JSON.parse(JSON.stringify(Object.fromEntries(this.idsToSave.map((id) => [id, this.answers[id] ?? null]))));
+                const edited = JSON.parse(JSON.stringify(Object.fromEntries(this.unsavedIds.map((id) => [id, this.answers[id] ?? null]))));
 
                 this.saving = true;
                 this.saveFailure = null;
@@ -272,7 +272,6 @@
                     }
                 }
 
-                this.stored = jsonByQuestion(result.answers);
                 this.result = result;
             },
 

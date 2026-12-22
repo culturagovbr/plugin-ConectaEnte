@@ -218,6 +218,7 @@ final class ResultSender
         $opportunity->{CultBrMetadata::RESULT_ID} = $resultId === null ? null : (string) $resultId;
         $opportunity->{CultBrMetadata::RESULT_TYPE} = (string) $type;
         $opportunity->{CultBrMetadata::RESULT_SENT_HASH} = ['hash' => $hash, 'parEditalId' => (int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID)];
+        $this->plugin->resultAnswers()->dismissNotCarried($opportunity);
         $this->recordStatus($opportunity, self::STATUS_SUCCESS, null);
     }
 

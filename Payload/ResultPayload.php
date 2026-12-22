@@ -32,7 +32,7 @@ final class ResultPayload
     {
         $answers = $this->plugin->resultAnswers();
         $known = $answers->computed($opportunity, $form) + $answers->toSend($opportunity, $form);
-        $files = $this->plugin->resultAttachments()->files($opportunity);
+        $files = $this->plugin->resultAttachments()->files($opportunity, $form);
         $model = $this->plugin->resultSpreadsheet()->model($opportunity)->body;
 
         // sem o modelo não se sabe se há planilha, e o resultado sairia sem os contemplados
