@@ -2,6 +2,7 @@
 
 namespace Tests\ConectaEnte;
 
+use ConectaEnte\Http\ApiErrors;
 use ConectaEnte\Http\Client;
 use ConectaEnte\Http\Response;
 use ConectaEnte\Http\Transport\FixtureTransport;
@@ -226,6 +227,24 @@ class ResultClientTest extends TestCase
         $client->sendResult('um-token', 53781, ['linhas' => [['cpf' => '52998224725']]], ['linhas' => ['total' => 1, 'hash' => 'abc']]);
 
         $this->assertSame(['linhas' => ['total' => 1, 'hash' => 'abc']], $client->exchanges()[0]->requestPayload, 'As linhas trazem CPF de terceiros e não vão ao histórico.');
+    }
+
+    public static function refusedDescriptions(): array
+    {
+        return [
+            'monetário' => ["Valor monetário inválido: '1.500'. Informe até duas casas (ex: 1500,00 ou 1.500,00)", '1.500', "Valor monetário inválido: '…'. Informe até duas casas (ex: 1500,00 ou 1.500,00)"],
+            'opção de lista' => ["Fora da lista: 'Povos indígenas'", 'Povos indígenas', "Fora da lista: '…'"],
+            'uma das opções enviadas' => ["Fora da lista: 'Ciganos'.", 'Ribeirinhos | Ciganos', "Fora da lista: '…'."],
+            'só a ocorrência inteira' => ['Valor 1 inválido, como 1500.00 ou 2.1', 1, 'Valor … inválido, como 1500.00 ou 2.1'],
+            'vazio' => ['Campo obrigatório não preenchido (em caso de MEI).', '', 'Campo obrigatório não preenchido (em caso de MEI).'],
+            'ausente' => ['Campo obrigatório não preenchido', null, 'Campo obrigatório não preenchido'],
+        ];
+    }
+
+    #[DataProvider('refusedDescriptions')]
+    function testTheReceivedValueLeavesTheDescription(string $description, mixed $received, string $expected)
+    {
+        $this->assertSame(['linha' => 2, 'descricao' => $expected], ApiErrors::withoutReceivedValue(['linha' => 2, 'descricao' => $description, 'valor_recebido' => $received]));
     }
 
     function testTheDevFixturesAnswerTheThreeReads()

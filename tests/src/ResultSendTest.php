@@ -482,7 +482,7 @@ class ResultSendTest extends TestCase
         $this->transport = $this->routes([RoutedTransport::json(404, self::NOT_FOUND)], RoutedTransport::json(422, [
             'message' => 'Há linhas inválidas. Nenhuma linha foi salva.',
             'total_inconsistencias' => 1,
-            'inconsistencias' => [['linha' => 2, 'indice' => 0, 'coluna' => 'cpf', 'regra' => 'cpf_valido', 'valor_recebido' => '52998224725']],
+            'inconsistencias' => [['linha' => 2, 'indice' => 0, 'coluna' => 'cpf', 'regra' => 'cpf_valido', 'descricao' => "Valor fora da lista: 'Povos indígenas'.", 'valor_recebido' => 'Povos indígenas']],
         ]));
 
         $this->runSend($opportunity);
@@ -492,6 +492,7 @@ class ResultSendTest extends TestCase
         $this->assertSame(ResultSender::STATUS_REJECTED, $reloaded->getMetadata(CultBrMetadata::RESULT_SEND_STATUS));
         $this->assertSame('cpf', $errors['rows'][0]['coluna']);
         $this->assertArrayNotHasKey('valor_recebido', $errors['rows'][0], 'Pode ser o CPF de um contemplado.');
+        $this->assertSame("Valor fora da lista: '…'.", $errors['rows'][0]['descricao']);
         $this->assertArrayNotHasKey('indice', $errors['rows'][0]);
         $this->assertSame(1, $errors['totalRows']);
     }

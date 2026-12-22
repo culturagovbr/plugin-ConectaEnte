@@ -35,6 +35,22 @@ final class ApiErrors
         );
     }
 
+    /** A inconsistência sem o valor recebido, nem no campo próprio nem repetido na descrição. */
+    public static function withoutReceivedValue(array $row): array
+    {
+        $received = is_scalar($row['valor_recebido'] ?? null) ? trim((string) $row['valor_recebido']) : '';
+        unset($row['valor_recebido']);
+
+        // a descrição de uma lista cita só a opção recusada
+        $values = array_filter(array_unique([$received, ...array_map('trim', explode('|', $received))]), fn($value) => $value !== '');
+
+        foreach (is_string($row['descricao'] ?? null) ? $values : [] as $value) {
+            $row['descricao'] = preg_replace('/(?<![\p{L}\p{N}])(?<!\d[.,])' . preg_quote($value, '/') . '(?![\p{L}\p{N}]|[.,]\d)/u', '…', $row['descricao']);
+        }
+
+        return $row;
+    }
+
     /** Uma linha legível: o `detail`, a `message` ou o motivo genérico do fluxo, nessa ordem. */
     public function summary(string $fallback): string
     {

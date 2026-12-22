@@ -170,7 +170,7 @@ class ResultSendLogTest extends TestCase
     {
         $this->loginAsSaasSuperAdmin();
         $log = $this->logger()->openResultSend($this->createOpportunity());
-        $refused = new HttpExchange(endpoint: 'https://cultbr.example/x', status: 422, responseBody: json_encode(['message' => 'Há linhas inválidas.', 'inconsistencias' => [['linha' => 2, 'coluna' => 'cpf', 'valor_recebido' => '52998224725']]]));
+        $refused = new HttpExchange(endpoint: 'https://cultbr.example/x', status: 422, responseBody: json_encode(['message' => 'Há linhas inválidas.', 'inconsistencias' => [['linha' => 2, 'coluna' => 'cpf', 'descricao' => 'Valor inválido: 52998224725.', 'valor_recebido' => '52998224725']]]));
 
         $this->logger()->recordAttempts($log, [$refused], SendOutcome::REJECTED, 1, 1);
 

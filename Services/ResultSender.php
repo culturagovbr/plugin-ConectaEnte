@@ -226,7 +226,7 @@ final class ResultSender
     {
         $errors = $result->errors ?? ApiErrors::fromBody([]);
         $rows = array_map(
-            fn($row) => array_diff_key($row, ['valor_recebido' => true, 'indice' => true]) + ['registrationId' => $lineRegistrationIds[$row['indice'] ?? -1] ?? null],
+            fn($row) => array_diff_key(ApiErrors::withoutReceivedValue($row), ['indice' => true]) + ['registrationId' => $lineRegistrationIds[$row['indice'] ?? -1] ?? null],
             array_slice($errors->rows, 0, self::MAX_STORED_ERRORS),
         );
 
