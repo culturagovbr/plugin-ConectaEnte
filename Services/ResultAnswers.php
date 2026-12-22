@@ -100,6 +100,14 @@ final class ResultAnswers
         return $this->isStale($opportunity, $form) ? array_values(array_map(fn($entry) => ['name' => $entry['name'], 'reason' => $entry['reason']], $lost)) : $this->saved($opportunity)['notCarried'];
     }
 
+    /** @return list<array{fileId: int, name: string}> os arquivos cuja questão a troca de versão deixou para trás */
+    public function lostFiles(Opportunity $opportunity, ResultForm $form): array
+    {
+        $answers = array_column($this->carried($opportunity, $form)['lost'], 'answer');
+
+        return array_merge([], ...array_filter($answers, ResultAttachments::isEntryList(...)));
+    }
+
     /** Grava o conjunto das respostas, com o que identifica cada questão na próxima versão do formulário. */
     public function store(Opportunity $opportunity, ResultForm $form, array $answers): void
     {

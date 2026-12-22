@@ -128,8 +128,10 @@ final class ResultAttachments
 
     private function store(Opportunity $opportunity, ResultForm $form, int $questionId, array $entries): void
     {
+        $lost = $this->answers->lostFiles($opportunity, $form);
         $answers = [$questionId => $entries ?: null] + $this->answers->current($opportunity, $form);
 
         $this->answers->store($opportunity, $form, array_filter($answers, fn($value) => $value !== null));
+        $this->discard($opportunity, $lost);
     }
 }

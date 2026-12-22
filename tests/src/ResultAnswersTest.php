@@ -41,6 +41,7 @@ class ResultAnswersTest extends TestCase
     const OLD_TRANSFERRED = 13920;
     const OLD_QUOTAS = 13921;
     const OLD_COMMENT = 13925;
+    const OLD_ATTACHMENT = 13927;
     const RENAMED_CATEGORIES = 19247;
     const RANGES = [['label' => 'Faixa A', 'limit' => 2, 'value' => 10000], ['label' => 'Faixa B', 'limit' => 2, 'value' => 20000]];
 
@@ -380,6 +381,23 @@ class ResultAnswersTest extends TestCase
 
         $this->answers()->save($opportunity, $previous, [self::OLD_COMMENT => 'Texto']);
         $this->assertSame(1840, $this->answers()->saved($this->reloaded($opportunity))['questions'][self::OLD_TRANSFERRED]['id_questao']);
+    }
+
+    function testTheFileOfAQuestionThatLeftTheFormIsDeletedInTheFirstSave()
+    {
+        $structure = $this->structure('estrutura.versao-541.json');
+        $this->changeQuestion($structure, self::OLD_ATTACHMENT, ['id_questao' => 99999]);
+        $path = sys_get_temp_dir() . '/' . uniqid('anexo-') . '.pdf';
+        file_put_contents($path, '%PDF-1.4');
+        $opportunity = $this->readyOpportunity();
+        $error = Plugin::instance()->resultAttachments()->attach($opportunity, new ResultForm($structure), self::OLD_ATTACHMENT, ['name' => 'publicacao.pdf', 'type' => 'application/pdf', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => 8]);
+        $this->assertNull($error);
+        $fileId = $this->answers()->lostFiles($this->reloaded($opportunity), $this->form())[0]['fileId'];
+
+        Plugin::instance()->resultService()->saveAnswers($this->reloaded($opportunity), [self::TRANSFERRED => 15000]);
+
+        $this->assertNull($this->app->repo(\MapasCulturais\Entities\OpportunityFile::class)->find($fileId));
+        $this->assertCount(1, $this->answers()->notCarried($this->reloaded($opportunity), $this->form()));
     }
 
     function testAnswersFromAnotherVersionAreStale()

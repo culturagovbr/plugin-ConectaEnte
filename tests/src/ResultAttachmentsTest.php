@@ -93,6 +93,33 @@ class ResultAttachmentsTest extends TestCase
         $this->assertNotNull($this->app->repo(OpportunityFile::class)->find($file['fileId']));
     }
 
+    function testTheFileOfAQuestionThatLeftTheFormIsDeletedWhenAnotherIsAttached()
+    {
+        $opportunity = $this->attachedInThePreviousVersion();
+        $form = $this->formWithoutQuestion(self::BOLSA_SPREADSHEET);
+        $fileId = Plugin::instance()->resultAnswers()->lostFiles($opportunity, $form)[0]['fileId'];
+        $this->assertSame([], $this->attachments()->files($opportunity, $form), 'Fora do envio antes de qualquer gravação.');
+
+        $this->assertNull($this->attachments()->attach($opportunity, $form, self::TEC_SPREADSHEET, $this->upload('outra.csv')));
+
+        $this->assertNull($this->app->repo(OpportunityFile::class)->find($fileId));
+    }
+
+    function testOnlyTheFilesOfTheResultOfThisEditalAreDiscarded()
+    {
+        $other = $this->attachedInThePreviousVersion();
+        $entries = $this->attachments()->files($other, $this->form())[self::BOLSA_SPREADSHEET];
+        $file = $this->app->repo(OpportunityFile::class)->find($entries[0]['fileId']);
+
+        $this->attachments()->discard($this->edital(), $entries);
+        $this->assertNotNull($this->app->repo(OpportunityFile::class)->find($file->id));
+
+        $this->app->em->getConnection()->update('file', ['grp' => 'rules'], ['id' => $file->id]);
+        $this->app->em->clear();
+        $this->attachments()->discard($this->reloaded($other), $entries);
+        $this->assertNotNull($this->app->repo(OpportunityFile::class)->find($file->id));
+    }
+
     function testAVisibleRequiredAttachmentIsMissingAndTheDispensedOneIsNot()
     {
         $required = new ResultForm(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.acao-14.json'), true));
@@ -185,6 +212,19 @@ class ResultAttachmentsTest extends TestCase
         $this->assertNull($this->attachments()->attach($opportunity, $previous, self::OLD_BOLSA_SPREADSHEET, $this->upload('planilha.csv')));
 
         return $this->reloaded($opportunity);
+    }
+
+    private function formWithoutQuestion(int $id): ResultForm
+    {
+        $structure = $this->structure('estrutura.json');
+
+        foreach ($structure['secoes'] as &$section) {
+            foreach ($section['etapas'] as &$step) {
+                $step['questoes'] = array_filter($step['questoes'], fn($question) => $question['id_questao_etapa'] !== $id);
+            }
+        }
+
+        return new ResultForm($structure);
     }
 
     private function structure(string $fixture): array

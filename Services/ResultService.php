@@ -264,8 +264,10 @@ final class ResultService
         $form = $this->formOf($opportunity, $state->structure);
         $resultAnswers = $this->plugin->resultAnswers();
         $before = $resultAnswers->current($opportunity, $form);
+        $lostFiles = $resultAnswers->lostFiles($opportunity, $form);
         $errors = $resultAnswers->save($opportunity, $form, $answers);
         $after = $resultAnswers->current($opportunity, $form);
+        $this->plugin->resultAttachments()->discard($opportunity, $lostFiles);
         $this->settleRefusals($opportunity, 'fields', fn($field) => isset($field['questionId']) && json_encode($before[$field['questionId']] ?? null) !== json_encode($after[$field['questionId']] ?? null));
 
         return $errors;
