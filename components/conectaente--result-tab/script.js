@@ -189,8 +189,8 @@
                     }
 
                     this.result = await response.json();
-                    // a comissão sugerida conta como gravada até mexerem nela
-                    this.answers = JSON.parse(JSON.stringify({ ...(this.result.answers || {}), ...(this.result.committee || {}) }));
+                    // o que já vem preenchido conta como gravado até mexerem
+                    this.answers = JSON.parse(JSON.stringify({ ...(this.result.answers || {}), ...(this.result.prefilled || {}) }));
                     this.saved = jsonByQuestion(this.answers);
                     this.stored = jsonByQuestion(this.result.answers);
                 } catch (error) {
@@ -560,6 +560,18 @@
 
             rows(question) {
                 return this.answers[question.id_questao_etapa] || [];
+            },
+
+            allowsNewRows(question) {
+                const table = question.config?.tabela;
+
+                return table ? table.permitirNovasLinhas ?? true : (question.config?.actions || ['create']).includes('create');
+            },
+
+            canAddRow(question) {
+                const limit = question.config?.tabela?.maxLinhas ?? question.config?.maxRows ?? Infinity;
+
+                return this.allowsNewRows(question) && this.rows(question).length < limit;
             },
 
             addRow(question) {

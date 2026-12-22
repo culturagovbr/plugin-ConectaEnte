@@ -142,12 +142,12 @@ $this->import('
                                                     </div>
                                                 </div>
                                             </div>
-                                            <button type="button" class="button button--text button--sm conectaente-result-row__remove" @click="removeRow(question, index)">
+                                            <button v-if="allowsNewRows(question)" type="button" class="button button--text button--sm conectaente-result-row__remove" @click="removeRow(question, index)">
                                                 <mc-icon name="trash" class="danger__color"></mc-icon>
                                                 <?php i::_e('Remover') ?>
                                             </button>
                                         </div>
-                                        <button type="button" class="button button--primary-outline button--sm button--icon conectaente-result-question__add" @click="addRow(question)">
+                                        <button v-if="canAddRow(question)" type="button" class="button button--primary-outline button--sm button--icon conectaente-result-question__add" @click="addRow(question)">
                                             <mc-icon name="add"></mc-icon>
                                             {{ question.config?.tabela?.textoBotaoAdicionar || question.config?.buttonLabel || '<?= i::esc_attr__('Adicionar linha') ?>' }}
                                         </button>

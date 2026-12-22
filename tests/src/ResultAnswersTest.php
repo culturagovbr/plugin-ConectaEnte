@@ -36,6 +36,7 @@ class ResultAnswersTest extends TestCase
     const COMMENT_AS_PLANNED = 19154;
     const COMMENT_NOT_AS_PLANNED = 19155;
     const ATTACHMENT = 19156;
+    const AWARDED_BY_GROUP = 19029;
 
     private ?ResultForm $form = null;
 
@@ -183,6 +184,62 @@ class ResultAnswersTest extends TestCase
         $this->assertSame([self::COMMENT_AS_PLANNED], array_keys((array) $state->form['unfit']));
         $this->assertSame(ResultState::PENDING, $state->state);
         $this->assertFalse($state->isFormComplete());
+    }
+
+    function testThePublishedRowsOpenTheTableOnlyWhileItHasNoAnswer()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-5.json'));
+        $opportunity = $this->readyOpportunity();
+
+        $rows = $this->answers()->prefilled($opportunity, $form)[self::AWARDED_BY_GROUP];
+        $errors = $this->answers()->save($this->reloaded($opportunity), $form, [self::AWARDED_BY_GROUP => array_map(fn($row) => ['quantidade' => 1] + $row, $rows)]);
+
+        $this->assertCount(5, $rows);
+        $this->assertSame([], $errors);
+        $this->assertArrayNotHasKey(self::AWARDED_BY_GROUP, $this->answers()->prefilled($this->reloaded($opportunity), $form));
+    }
+
+    function testTheAbsentFixedCellIsFilledAndTheChangedOneIsRefused()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-5.json'));
+        $opportunity = $this->readyOpportunity();
+        $rows = array_fill(0, 5, ['grupo' => '', 'quantidade' => 1]);
+        $save = fn(array $rows) => $this->answers()->save($this->reloaded($opportunity), $form, [self::AWARDED_BY_GROUP => $rows]);
+
+        $this->assertSame([], $save($rows));
+        $this->assertStringContainsString('Linha 1, Grupo', $save([['grupo' => 'Outro grupo'] + $rows[0]] + $rows)[self::AWARDED_BY_GROUP]);
+        $this->assertStringContainsString('não aceita linha nova', $save([...$rows, $rows[0]])[self::AWARDED_BY_GROUP]);
+    }
+
+    function testTheFixedRowsStoredWithoutTheIdAreShownAndSentComplete()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-5.json'));
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 5, ['grupo' => '', 'quantidade' => 1])]);
+
+        foreach ([$this->answers()->forScreen($opportunity, $form), $this->answers()->toSend($opportunity, $form)] as $answers) {
+            $this->assertSame('Contemplados em ampla concorrência', $answers[self::AWARDED_BY_GROUP][0]['grupo']);
+            $this->assertSame('contemplados_ampla_concorrencia_resultado_1_5', $answers[self::AWARDED_BY_GROUP][0]['id']);
+        }
+        $this->assertSame([], $this->answers()->unfit($opportunity, $form));
+    }
+
+    function testTheMissingFixedRowsKeepTheQuestionPending()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-5.json'));
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => array_fill(0, 3, ['grupo' => '', 'quantidade' => 1])]);
+
+        $this->assertContains(self::AWARDED_BY_GROUP, $this->answers()->missing($opportunity, $form));
+        $this->assertStringContainsString('Linha 4, Quantidade', $this->answers()->unfit($opportunity, $form)[self::AWARDED_BY_GROUP]);
+    }
+
+    function testTheEmptiedTableOpensAgainWithoutBecomingAnAnswer()
+    {
+        $form = new ResultForm($this->structure('estrutura.acao-5.json'));
+        $opportunity = $this->stored([self::AWARDED_BY_GROUP => []]);
+
+        $this->assertSame([], $this->answers()->toSend($opportunity, $form)[self::AWARDED_BY_GROUP]);
+        $this->assertCount(5, $this->answers()->prefilled($opportunity, $form)[self::AWARDED_BY_GROUP]);
+        $this->assertContains(self::AWARDED_BY_GROUP, $this->answers()->missing($opportunity, $form));
     }
 
     function testAnswersFromAnotherVersionAreStale()

@@ -13,7 +13,6 @@ final class ResultValidator
     const TABLE_TYPES = ['tabela', 'Tabela Dinâmica'];
     const ATTACHMENT_TYPES = ['anexo', 'múltiplos anexos'];
     const CHOICE_LIST_TYPES = ['múltipla escolha', 'checkbox'];
-    const DOCUMENT_COLUMNS = ['cpf', 'cnpj'];
     const DOCUMENT_MASKS = ['documento', 'cpf', 'cnpj'];
 
     public function __construct(private ResultForm $form)
@@ -73,8 +72,7 @@ final class ResultValidator
             'booleano' => is_bool($value) ? null : i::__('Responda sim ou não.'),
             'radio' => $this->choiceError($question, $value),
             'múltipla escolha', 'checkbox' => $this->choiceListError($question, $value),
-            'tabela' => $this->tableError($question, $value, $allowsEmptyCells),
-            'Tabela Dinâmica' => $this->dynamicTableError($question, $value, $allowsEmptyCells),
+            'tabela', 'Tabela Dinâmica' => $this->tableError($question, $value, $allowsEmptyCells),
             default => sprintf(i::__('O tipo de questão "%s" não é suportado nesta versão do plugin.'), (string) ($question['tipo_questao'] ?? '')),
         };
     }
@@ -259,52 +257,34 @@ final class ResultValidator
 
     private function tableError(array $question, mixed $rows, bool $allowsEmptyCells): ?string
     {
-        $table = $question['config']['tabela'] ?? [];
+        $table = new ResultTable($question);
 
-        return $this->rowsError($rows, $table['minLinhas'] ?? null, $table['maxLinhas'] ?? null)
-            ?? $this->cellsError($rows, $table['colunas'] ?? [], 'id', fn($column) => [
-                'required' => !$allowsEmptyCells && !empty($column['obrigatoria']),
-                'max' => $column['maxCaracteres'] ?? null,
-                'min' => $column['minCaracteres'] ?? null,
-                'options' => $column['opcoes'] ?? null,
-                'number' => ($column['tipo'] ?? null) === 'number',
-                'document' => in_array($column['id'] ?? null, self::DOCUMENT_COLUMNS, true) ? $column['id'] : null,
-            ]);
+        return $this->rowsError($table, $rows) ?? $this->cellsError($table, $rows, $allowsEmptyCells);
     }
 
-    private function dynamicTableError(array $question, mixed $rows, bool $allowsEmptyCells): ?string
-    {
-        $config = $question['config'] ?? [];
-
-        return $this->rowsError($rows, $config['minRows'] ?? null, $config['maxRows'] ?? null)
-            ?? $this->cellsError($rows, $config['columns'] ?? [], 'key', fn($column) => [
-                'required' => !$allowsEmptyCells && !empty($column['required']),
-                'max' => ($column['type'] ?? null) === 'text' ? ($column['max'] ?? null) : null,
-                'min' => null,
-                'options' => $column['dropdownOptions']['values'] ?? null,
-                'number' => in_array($column['type'] ?? null, ['number', 'currency'], true),
-                'document' => in_array($column['mask'] ?? null, self::DOCUMENT_MASKS, true) ? $column['mask'] : null,
-            ]);
-    }
-
-    private function rowsError(mixed $rows, ?int $minimum, ?int $maximum): ?string
+    private function rowsError(ResultTable $table, mixed $rows): ?string
     {
         return match (true) {
             !is_array($rows) || !array_is_list($rows) || array_filter($rows, fn($row) => !is_array($row)) => i::__('Preencha a tabela linha a linha.'),
-            $minimum !== null && count($rows) < $minimum => sprintf(i::__('Preencha ao menos %d linhas.'), $minimum),
-            $maximum !== null && count($rows) > $maximum => sprintf(i::__('Preencha no máximo %d linhas.'), $maximum),
+            !$table->acceptsNewRows && !$table->hasDynamicRows && count($rows) > count($table->publishedRows) => i::__('Esta tabela não aceita linha nova.'),
+            $table->minRows !== null && count($rows) < $table->minRows => sprintf(i::__('Preencha ao menos %d linhas.'), $table->minRows),
+            $table->maxRows !== null && count($rows) > $table->maxRows => sprintf(i::__('Preencha no máximo %d linhas.'), $table->maxRows),
             default => null,
         };
     }
 
-    private function cellsError(array $rows, array $columns, string $idKey, callable $rules): ?string
+    private function cellsError(ResultTable $table, array $rows, bool $allowsEmptyCells): ?string
     {
         foreach ($rows as $index => $row) {
-            foreach ($columns as $column) {
-                $error = $this->cellError($row[$column[$idKey] ?? ''] ?? null, $rules($column));
+            $fixed = $table->publishedRows[$index] ?? [];
+
+            foreach ($table->columns as $column) {
+                $value = $row[$column['key']] ?? null;
+                $isChanged = isset($fixed[$column['key']]) && $value !== $fixed[$column['key']];
+                $error = $isChanged ? i::__('o formulário fixa este valor.') : $this->cellError($value, $column, $allowsEmptyCells);
 
                 if ($error) {
-                    return sprintf(i::__('Linha %d, %s: %s'), $index + 1, $column['nome'] ?? $column['label'] ?? $column[$idKey], $error);
+                    return sprintf(i::__('Linha %d, %s: %s'), $index + 1, $column['label'], $error);
                 }
             }
         }
@@ -312,20 +292,20 @@ final class ResultValidator
         return null;
     }
 
-    private function cellError(mixed $value, array $rule): ?string
+    private function cellError(mixed $value, array $column, bool $allowsEmptyCells): ?string
     {
         if (self::isEmpty($value)) {
-            return $rule['required'] ? i::__('preenchimento obrigatório.') : null;
+            return $column['required'] && !$allowsEmptyCells ? i::__('preenchimento obrigatório.') : null;
         }
 
         $text = is_scalar($value) ? (string) $value : '';
 
         return match (true) {
-            $rule['number'] && !is_numeric($value) => i::__('informe um número.'),
-            $rule['max'] && mb_strlen($text) > $rule['max'] => sprintf(i::__('use no máximo %d caracteres.'), $rule['max']),
-            $rule['min'] && mb_strlen($text) < $rule['min'] => sprintf(i::__('use ao menos %d caracteres.'), $rule['min']),
-            is_array($rule['options']) && $rule['options'] && !in_array($value, $rule['options'], true) => i::__('escolha uma das opções.'),
-            $rule['document'] !== null && !$this->isValidDocument($text, $rule['document']) => i::__('documento inválido.'),
+            $column['isNumber'] && !is_numeric($value) => i::__('informe um número.'),
+            $column['maxChars'] && mb_strlen($text) > $column['maxChars'] => sprintf(i::__('use no máximo %d caracteres.'), $column['maxChars']),
+            $column['minChars'] && mb_strlen($text) < $column['minChars'] => sprintf(i::__('use ao menos %d caracteres.'), $column['minChars']),
+            $column['options'] && !in_array($value, $column['options'], true) => i::__('escolha uma das opções.'),
+            in_array($column['mask'], self::DOCUMENT_MASKS, true) && !$this->isValidDocument($text, $column['mask']) => i::__('documento inválido.'),
             default => null,
         };
     }

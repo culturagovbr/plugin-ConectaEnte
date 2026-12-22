@@ -93,6 +93,12 @@ final class ResultForm
         return $this->idsWhere(fn($question) => str_contains((string) ($question['tag'] ?? ''), self::COMMITTEE_TAG) && in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true));
     }
 
+    /** @return array<int, ResultTable> as questões de tabela */
+    public function tables(): array
+    {
+        return array_map(fn($question) => new ResultTable($question), array_filter($this->questions, fn($question) => in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true)));
+    }
+
     /** @return int[] */
     public function unavailableAttachmentIds(): array
     {

@@ -74,6 +74,23 @@ class ResultValidatorTest extends TestCase
         $this->assertNotNull($this->error('estrutura.acao-9.json', 18926, [['valor_contrato' => 'mil'] + $row]));
     }
 
+    function testTheTableRespectsTheNumberOfRows()
+    {
+        $limited = ['tipo_questao' => 'tabela', 'config' => ['tabela' => ['maxLinhas' => 2, 'colunas' => [['id' => 'nome', 'tipo' => 'text']]]]];
+        $validator = new ResultValidator($this->form('estrutura.json'));
+
+        $this->assertStringContainsString('ao menos 5', $this->error('estrutura.acao-5.json', 19029, [['quantidade' => 1]]));
+        $this->assertStringContainsString('no máximo 2', $validator->error($limited, array_fill(0, 3, ['nome' => 'x'])));
+        $this->assertNull($validator->error($limited, array_fill(0, 2, ['nome' => 'x'])));
+    }
+
+    function testTheRowsTheCultBrExpandsAreNotCountedAsNew()
+    {
+        $row = ['nome_categoria' => 'Categoria', 'numero_vagas_contempladas' => 1, 'valor_por_vaga' => 1000];
+
+        $this->assertNull($this->error('estrutura.acao-14.json', 19247, [$row, $row]));
+    }
+
     function testTheCheckboxOfAnotherActionIsValidatedByTheItemId()
     {
         $this->assertNull($this->error('estrutura.acao-9.json', 18936, ['declaracao_1', 'declaracao_2']));

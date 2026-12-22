@@ -161,6 +161,22 @@ class ResultPayloadTest extends TestCase
         $this->assertCount(2, $built['files']);
     }
 
+    function testTheFixedRowsTravelAsTheCultBrKeepsThem()
+    {
+        $this->form = $this->structure('estrutura.acao-5.json');
+        $opportunity = $this->answeredEdital([19029 => array_map(fn($quantity) => ['grupo' => '', 'quantidade' => $quantity], [1, 0, 0, 0, 0])]);
+
+        $responses = array_column($this->build($opportunity)['payload']['respostas'], 'resposta', 'id_par_questao');
+
+        $this->assertEquals([
+            ['id' => 'contemplados_ampla_concorrencia_resultado_1_5', 'grupo' => 'Contemplados em ampla concorrência', 'quantidade' => 1],
+            ['id' => 'contemplados_pessoas_negras_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas negras', 'quantidade' => 0],
+            ['id' => 'contemplados_pessoas_indigenas_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas indígenas', 'quantidade' => 0],
+            ['id' => 'contemplados_pessoas_pcd_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas com deficiência', 'quantidade' => 0],
+            ['id' => 'contemplados_outros_grupos_resultado_1_5', 'grupo' => 'Contemplados em cotas para outros grupos', 'quantidade' => 0],
+        ], $responses[19029]['resposta'], 'É a forma do rascunho aceito em 22/12.');
+    }
+
     function testTheLinesGoWithoutAnAnswerForTheSpreadsheetQuestion()
     {
         $this->form = new ResultForm($this->structure('estrutura.acao-14.json')->structure, true);

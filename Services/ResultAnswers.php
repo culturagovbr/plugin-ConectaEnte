@@ -102,7 +102,7 @@ final class ResultAnswers
         $computed = $this->computed($opportunity, $form);
         $kept = array_intersect_key($this->saved($opportunity)['answers'], $form->questions());
         $answers = $this->committee->toStore($opportunity, $form, $answers, $kept);
-        $complete = $this->committee->complete($answers, $form);
+        $complete = $this->withTables($this->committee->complete($answers, $form), $form, fn($table, $rows) => $table->completed($rows));
         $committeeIds = $form->committeeIds();
         $errors = [];
 
@@ -159,19 +159,22 @@ final class ResultAnswers
     /** @return array<int, mixed> as respostas gravadas como a tela as mostra */
     public function forScreen(Opportunity $opportunity, ResultForm $form): array
     {
-        return $this->committee->forScreen($this->saved($opportunity)['answers'], $form);
+        return $this->withTables($this->committee->forScreen($this->saved($opportunity)['answers'], $form), $form, fn($table, $rows) => $table->fitted($rows));
     }
 
     /** @return array<int, mixed> as respostas gravadas como vão ao CultBR */
     public function toSend(Opportunity $opportunity, ResultForm $form): array
     {
-        return $this->committee->complete($this->saved($opportunity)['answers'], $form);
+        return $this->withTables($this->committee->complete($this->saved($opportunity)['answers'], $form), $form, fn($table, $rows) => $table->fitted($rows));
     }
 
-    /** @return array<int, list<array>> a comissão do edital, nas questões ainda sem resposta */
-    public function committee(Opportunity $opportunity, ResultForm $form): array
+    /** @return array<int, list<array>> como abrem as tabelas ainda sem resposta: a comissão do edital e as linhas publicadas */
+    public function prefilled(Opportunity $opportunity, ResultForm $form): array
     {
-        return $this->committee->suggested($opportunity, $form, $this->saved($opportunity)['answers']);
+        $answers = $this->saved($opportunity)['answers'];
+        $published = array_filter(array_map(fn($table) => $table->blankRows(), $form->tables()));
+
+        return $this->committee->suggested($opportunity, $form, $answers) + array_filter($published, fn($id) => ResultValidator::isEmpty($answers[$id] ?? null), ARRAY_FILTER_USE_KEY);
     }
 
     /** A marca das respostas gravadas, para a tela provar que as mostrava ao pedir o envio. */
@@ -189,6 +192,15 @@ final class ResultAnswers
         $versionId = $this->saved($opportunity)['versionId'];
 
         return $versionId !== null && $versionId !== $form->versionId();
+    }
+
+    private function withTables(array $answers, ResultForm $form, callable $complete): array
+    {
+        foreach (array_intersect_key($form->tables(), $answers) as $id => $table) {
+            $answers[$id] = ResultValidator::isEmpty($answers[$id]) ? $answers[$id] : $complete($table, $answers[$id]);
+        }
+
+        return $answers;
     }
 
     private function refusal(ResultForm $form, array $computed, int $id): ?string

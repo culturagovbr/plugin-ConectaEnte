@@ -29,7 +29,7 @@ class ResultCommitteeTest extends TestCase
         $opportunity = $this->editalWithPhase();
         $valuer = $this->valuer($opportunity, 'Mérito');
 
-        $rows = $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
+        $rows = $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
 
         $this->assertEquals([['agentId' => $valuer->id, 'nome' => $valuer->name, 'cpf' => '***.982.247-**', 'vinculo' => '', 'categoria_grupo' => 'Mérito']], $rows);
     }
@@ -42,7 +42,7 @@ class ResultCommitteeTest extends TestCase
         $this->valuer($opportunity, status: ValuerRelation::STATUS_DISABLED);
         $this->valuer($opportunity, status: ValuerRelation::STATUS_PENDING);
 
-        $rows = $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
+        $rows = $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
 
         $this->assertEqualsCanonicalizing([$active->id, $sent->id], array_column($rows, 'agentId'));
     }
@@ -53,7 +53,7 @@ class ResultCommitteeTest extends TestCase
         $valuer = $this->valuer($opportunity, 'Mérito');
         $this->relate($opportunity, $valuer, 'Habilitação');
 
-        $rows = $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
+        $rows = $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
 
         $this->assertCount(1, $rows);
         $this->assertStringContainsString('Mérito', $rows[0]['categoria_grupo']);
@@ -128,7 +128,7 @@ class ResultCommitteeTest extends TestCase
         $opportunity = $this->editalWithPhase();
         $this->valuer($opportunity, cpf: null);
 
-        $this->assertSame('', $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE][0]['cpf']);
+        $this->assertSame('', $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE][0]['cpf']);
         $this->saveCommittee($opportunity);
         $this->assertStringContainsString('Linha 1, CPF: preenchimento obrigatório', $this->incomplete($opportunity));
         $this->assertSame([], $this->saveCommittee($opportunity, ['cpf' => '111.444.777-35']));
@@ -140,7 +140,7 @@ class ResultCommitteeTest extends TestCase
         $opportunity = $this->editalWithPhase();
         $first = $this->valuer($opportunity);
         $this->valuer($opportunity);
-        $rows = $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
+        $rows = $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE];
         $rows[0]['vinculo'] = 'contratado';
 
         $this->assertSame([], $this->answers()->save($this->reloaded($opportunity), $this->form(), [self::COMMITTEE => $rows]));
@@ -188,7 +188,7 @@ class ResultCommitteeTest extends TestCase
         $opportunity = $this->editalWithPhase();
         $this->valuer($opportunity, cpf: '123.456.789-00');
 
-        $this->assertSame('', $this->answers()->committee($this->reloaded($opportunity), $this->form())[self::COMMITTEE][0]['cpf']);
+        $this->assertSame('', $this->answers()->prefilled($this->reloaded($opportunity), $this->form())[self::COMMITTEE][0]['cpf']);
     }
 
     function testTheDocumentThatLeftTheRegistryMakesTheQuestionPending()
@@ -214,7 +214,7 @@ class ResultCommitteeTest extends TestCase
 
         $opportunity = $this->reloaded($opportunity);
 
-        $this->assertSame([], $this->answers()->committee($opportunity, $this->form()));
+        $this->assertSame([], $this->answers()->prefilled($opportunity, $this->form()));
         $this->assertEquals([$typed], $this->answers()->toSend($opportunity, $this->form())[self::COMMITTEE], 'A linha digitada vai como foi digitada.');
     }
 
@@ -226,12 +226,12 @@ class ResultCommitteeTest extends TestCase
         $opportunity->setMetadata('isReportingPhase', '1');
         $opportunity->saveMetadata();
 
-        $this->assertSame([], $this->answers()->committee($this->reloaded($opportunity), $this->form()));
+        $this->assertSame([], $this->answers()->prefilled($this->reloaded($opportunity), $this->form()));
     }
 
     function testWithoutValuersNothingIsSuggested()
     {
-        $this->assertSame([], $this->answers()->committee($this->editalWithPhase(), $this->form()));
+        $this->assertSame([], $this->answers()->prefilled($this->editalWithPhase(), $this->form()));
     }
 
     function testTheAttachmentOfTheCommitteeIsNotATable()
@@ -291,7 +291,7 @@ class ResultCommitteeTest extends TestCase
     private function saveCommittee(Opportunity $opportunity, array $cells = []): array
     {
         $opportunity = $this->reloaded($opportunity);
-        $rows = ($this->answers()->committee($opportunity, $this->form()) ?: $this->answers()->forScreen($opportunity, $this->form()))[self::COMMITTEE];
+        $rows = ($this->answers()->prefilled($opportunity, $this->form()) ?: $this->answers()->forScreen($opportunity, $this->form()))[self::COMMITTEE];
         $rows = array_map(fn($row) => $cells + ['vinculo' => 'contratado'] + $row, $rows);
 
         return $this->answers()->save($opportunity, $this->form(), [self::COMMITTEE => $rows]);
