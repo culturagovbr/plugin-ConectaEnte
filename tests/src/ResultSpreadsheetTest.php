@@ -25,6 +25,7 @@ class ResultSpreadsheetTest extends TestCase
     use RegistrationFieldBuilder;
     use RequestFactory;
 
+    const MULTIPLE_COLUMN = 'povos_comunidades_tradicionais';
     const WITHOUT_SPREADSHEET = ['id_par_edital' => 53781, 'possui_planilha' => false, 'motivo' => 'Forma de execução da ação 1.1 não respondida no edital', 'campos' => []];
 
     protected function tearDown(): void
@@ -158,6 +159,41 @@ class ResultSpreadsheetTest extends TestCase
         $this->assertSame('[sem fechar', ResultSpreadsheet::textOf('[sem fechar'));
         $this->assertSame('70040-010', ResultSpreadsheet::textOf('70040-010'));
         $this->assertNull(ResultSpreadsheet::textOf(null));
+    }
+
+    function testTheMultipleColumnAsksForTheEquivalenceOfEachItem()
+    {
+        $opportunity = $this->editalWith($this->modelWithMultipleList());
+        $registrations = $this->registrationDirector->createSentRegistrations($this->reloaded($opportunity), 2, proponent_type: 'Pessoa Física');
+        $field = $this->field($opportunity, 'checkboxes', 'Comunidade');
+        $this->answer($registrations[0], $field, '["Ciganos","Ribeirinhos"]');
+        $this->answer($registrations[1], $field, '["Quilombolas","Ciganos"]');
+
+        $this->assertSame([], $this->spreadsheet()->save($this->reloaded($opportunity), ['columns' => [self::MULTIPLE_COLUMN => $field->id]]));
+        $this->assertEqualsCanonicalizing(['Ciganos', 'Quilombolas'], $this->pendingEquivalences($opportunity)[self::MULTIPLE_COLUMN]);
+
+        $this->spreadsheet()->save($this->reloaded($opportunity), ['equivalences' => [self::MULTIPLE_COLUMN => ['Ciganos' => 'Povos ciganos']]]);
+        $this->assertSame(['Quilombolas'], $this->pendingEquivalences($opportunity)[self::MULTIPLE_COLUMN]);
+    }
+
+    function testTheMultipleColumnTakesListAndTextFieldsAndNoOther()
+    {
+        $opportunity = $this->editalWith($this->modelWithMultipleList());
+        $fieldIds = array_map(fn(string $type) => $this->field($opportunity, $type, 'Campo')->id, ['checkboxes', 'select', 'text', 'date']);
+        $fits = fn(int $id) => $this->spreadsheet()->save($this->reloaded($opportunity), ['columns' => [self::MULTIPLE_COLUMN => $id]]) === [];
+
+        $this->assertSame([true, true, true, false], array_map($fits, $fieldIds));
+    }
+
+    function testTheItemsOfAMultipleColumn()
+    {
+        $this->assertSame(['A', 'B'], ResultSpreadsheet::listOf('A | B', '|'));
+        $this->assertSame(['A'], ResultSpreadsheet::listOf('A', '|'));
+        $this->assertSame(['A | B'], ResultSpreadsheet::listOf('A | B', null));
+        $this->assertSame(['B', 'A'], ResultSpreadsheet::listOf('["B"," A ","B","",null]', '|'));
+        $this->assertSame([], ResultSpreadsheet::listOf('', '|'));
+        $this->assertSame([], ResultSpreadsheet::listOf(null, '|'));
+        $this->assertSame(['[sem fechar'], ResultSpreadsheet::listOf('[sem fechar', '|'));
     }
 
     function testTheNameOfTheAgentIsText()
@@ -309,6 +345,11 @@ class ResultSpreadsheetTest extends TestCase
         $field->save(true);
 
         return $field;
+    }
+
+    private function modelWithMultipleList(): array
+    {
+        return json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/modelo-planilha.acao-14.json'), true);
     }
 
     private function modelWithSpreadsheet(): array

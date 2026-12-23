@@ -8,6 +8,7 @@ use ConectaEnte\Plugin;
 use ConectaEnte\Services\ResultRows;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Registration;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Abstract\TestCase;
 use Tests\ConectaEnte\Doubles\FakeTransport;
 use Tests\ConectaEnte\Traits\PublicationRequirementsFixtures;
@@ -26,6 +27,7 @@ class ResultRowsTest extends TestCase
     use RequestFactory;
 
     const VALID_CPF = '52998224725';
+    const MULTIPLE_COLUMN = 'povos_comunidades_tradicionais';
 
     protected function tearDown(): void
     {
@@ -143,6 +145,122 @@ class ResultRowsTest extends TestCase
 
         $this->rows()->saveCell($this->reloaded($opportunity), $company->id, 'nome_contemplado', 'Nome da grade');
         $this->assertSame('Nome da grade', $this->awardedNames($opportunity)[$company->id]);
+    }
+
+    function testTheMultipleColumnTakesAListOfOptions()
+    {
+        $opportunity = $this->edital(model: 'modelo-planilha.acao-14.json');
+        $registration = $this->awarded($opportunity, 1)[0];
+        $save = fn(mixed $value) => $this->rows()->saveCell($this->reloaded($opportunity), $registration->id, self::MULTIPLE_COLUMN, $value);
+
+        $this->assertContains(self::MULTIPLE_COLUMN, $this->firstRow($opportunity)['pending'], 'Obrigatória e vazia.');
+        $this->assertNull($save(['Povos ciganos', 'Ribeirinhos']));
+        $this->assertSame(['value' => ['Povos ciganos', 'Ribeirinhos'], 'source' => 'manager'], $this->firstRow($opportunity)['cells'][self::MULTIPLE_COLUMN]);
+        $this->assertNotContains(self::MULTIPLE_COLUMN, $this->firstRow($opportunity)['pending']);
+
+        $this->assertStringContainsString('opções do CultBR', $save(['Povos ciganos', 'Outra']));
+        $this->assertStringContainsString('não pode vir com outra', $save(['Não pertence', 'Ribeirinhos']));
+        $this->assertStringContainsString('lista de opções', $save('Povos ciganos'));
+        $this->assertStringContainsString('lista de opções', $save([['Povos ciganos']]));
+        $this->assertSame(['Povos ciganos', 'Ribeirinhos'], $this->firstRow($opportunity)['cells'][self::MULTIPLE_COLUMN]['value'], 'A recusa não altera o gravado.');
+        $this->assertNull($save(['Não pertence']));
+
+        $this->assertNull($save([]));
+        $this->assertContains(self::MULTIPLE_COLUMN, $this->firstRow($opportunity)['pending']);
+        $this->assertNull($save(null));
+        $this->assertSame('empty', $this->firstRow($opportunity)['cells'][self::MULTIPLE_COLUMN]['source']);
+    }
+
+    function testTheSingleColumnStillRefusesAList()
+    {
+        $opportunity = $this->edital();
+        $registration = $this->awarded($opportunity, 1)[0];
+
+        $this->assertStringContainsString('um único valor', $this->rows()->saveCell($this->reloaded($opportunity), $registration->id, 'nome_contemplado', ['A']));
+        $this->assertNull($this->rows()->saveCell($this->reloaded($opportunity), $registration->id, 'nome_contemplado', '["A","B"]'));
+        $this->assertSame('["A","B"]', $this->firstRow($opportunity)['cells']['nome_contemplado']['value'], 'O texto digitado sai como foi digitado.');
+    }
+
+    #[TestWith(['Povos ciganos | Ribeirinhos', ['Povos ciganos', 'Ribeirinhos'], false])]
+    #[TestWith(['Ribeirinhos', ['Ribeirinhos'], false])]
+    #[TestWith(['Não pertence|Ribeirinhos', ['Não pertence', 'Ribeirinhos'], true])]
+    #[TestWith(['Povos ciganos, Ribeirinhos', ['Povos ciganos, Ribeirinhos'], true])]
+    function testTheMultipleCellStoredAsTextIsReadAsAList(string $stored, array $items, bool $isPending)
+    {
+        $opportunity = $this->edital(model: 'modelo-planilha.acao-14.json');
+        $registration = $this->awarded($opportunity, 1)[0];
+        $this->rows()->saveCell($this->reloaded($opportunity), $registration->id, self::MULTIPLE_COLUMN, ['Ribeirinhos']);
+        $this->app->em->getConnection()->update('conectaente_result_row', ['value' => $stored], ['registration_id' => $registration->id, 'column_key' => self::MULTIPLE_COLUMN]);
+        $this->app->em->clear();
+
+        $row = $this->firstRow($opportunity);
+
+        $this->assertSame($items, $row['cells'][self::MULTIPLE_COLUMN]['value']);
+        $this->assertSame($isPending, in_array(self::MULTIPLE_COLUMN, $row['pending'], true));
+    }
+
+    function testEachItemOfTheFichaGoesThroughTheEquivalence()
+    {
+        $opportunity = $this->edital(model: 'modelo-planilha.acao-14.json');
+        $registration = $this->awarded($opportunity, 1)[0];
+        $field = $this->field($this->reloaded($opportunity)->lastPhase, 'checkboxes', 'Comunidade');
+        $this->fichaAnswer($registration, $field->id, '["Ribeirinhos","Ciganos"]');
+        $spreadsheet = Plugin::instance()->resultSpreadsheet();
+
+        $spreadsheet->save($this->reloaded($opportunity), ['columns' => [self::MULTIPLE_COLUMN => $field->id]]);
+        $this->assertContains(self::MULTIPLE_COLUMN, $this->firstRow($opportunity)['pending'], 'Item sem opção do CultBR.');
+
+        $spreadsheet->save($this->reloaded($opportunity), ['equivalences' => [self::MULTIPLE_COLUMN => ['Ciganos' => 'Povos ciganos']]]);
+        $row = $this->firstRow($opportunity);
+        $this->assertSame(['value' => ['Ribeirinhos', 'Povos ciganos'], 'source' => 'ficha'], $row['cells'][self::MULTIPLE_COLUMN]);
+        $this->assertNotContains(self::MULTIPLE_COLUMN, $row['pending']);
+    }
+
+    function testTheZeroOfTheFichaIsAValue()
+    {
+        $opportunity = $this->edital();
+        $registration = $this->awarded($opportunity, 1)[0];
+        $field = $this->field($this->reloaded($opportunity)->lastPhase, 'text', 'Segmento');
+        $this->fichaAnswer($registration, $field->id, '0');
+        Plugin::instance()->resultSpreadsheet()->save($this->reloaded($opportunity), ['columns' => ['nome_contemplado' => $field->id]]);
+
+        $this->assertSame('0', $this->firstRow($opportunity)['cells']['nome_contemplado']['value']);
+    }
+
+    function testTheCompleteRowTakesTheListAndTheOthersInText()
+    {
+        $opportunity = $this->edital(model: 'modelo-planilha.acao-14.json');
+        $registration = $this->awarded($opportunity, 1)[0];
+        $model = Plugin::instance()->resultSpreadsheet()->model($this->reloaded($opportunity))->body;
+        $valid = ['cpf' => self::VALID_CPF, 'monetario' => '1500.00', 'cep' => '70040010', 'texto' => 'Texto'];
+
+        foreach ($model['campos'] as $column) {
+            $value = match ($column['tipo']) {
+                'lista_multipla' => ['Povos ciganos', 'Ribeirinhos'],
+                'lista' => $column['opcoes'][0],
+                'cnpj' => '',
+                default => $valid[$column['tipo']] ?? 'Texto',
+            };
+            $this->assertNull($this->rows()->saveCell($this->reloaded($opportunity), $registration->id, $column['coluna'], $value), $column['coluna']);
+        }
+
+        $line = $this->rows()->completeRows($this->reloaded($opportunity))[0];
+
+        $this->assertSame(['Povos ciganos', 'Ribeirinhos'], $line[self::MULTIPLE_COLUMN]);
+        $this->assertSame([], array_filter(array_diff_key($line, [self::MULTIPLE_COLUMN => true]), fn($value) => !is_string($value)));
+        $this->assertSame('', $line['cnpj']);
+    }
+
+    function testTheOptionalMultipleColumnLeftBlankGoesAsEmptyText()
+    {
+        $opportunity = $this->edital();
+        $registration = $this->awarded($opportunity, 1)[0];
+        $column = ['coluna' => self::MULTIPLE_COLUMN, 'tipo' => 'lista_multipla', 'obrigatoriedade' => 'opcional', 'opcoes' => ['Ribeirinhos'], 'separador' => '|'];
+        Plugin::instance()->transport = FakeTransport::replying(200, ['possui_planilha' => true, 'campos' => [$column]]);
+
+        $this->assertNull($this->rows()->saveCell($this->reloaded($opportunity), $registration->id, self::MULTIPLE_COLUMN, []));
+
+        $this->assertSame([[self::MULTIPLE_COLUMN => '']], $this->rows()->completeRows($this->reloaded($opportunity)));
     }
 
     function testAnEmptyManagerCellIsADecisionAndNullGivesTheCellBack()
@@ -313,14 +431,19 @@ class ResultRowsTest extends TestCase
         return new \Laminas\Diactoros\ServerRequest(method: 'GET', uri: '/api/conectaente/resultRows/?' . http_build_query($query), queryParams: $query, headers: ['X-Requested-With' => 'XMLHttpRequest']);
     }
 
-    private function edital(array $ranges = []): Opportunity
+    private function firstRow(Opportunity $opportunity): array
+    {
+        return $this->rows()->page($this->reloaded($opportunity))['rows'][0];
+    }
+
+    private function edital(array $ranges = [], string $model = 'modelo-planilha.com-planilha.json'): Opportunity
     {
         $opportunity = $this->reloaded($this->sealedOpportunity(Opportunity::STATUS_ENABLED));
         $opportunity->registrationRanges = $ranges;
         $opportunity->save(true);
         $opportunity->setMetadata(CultBrMetadata::PAR_EDITAL_ID, (string) random_int(1, 9999999));
         $opportunity->saveMetadata();
-        Plugin::instance()->transport = FakeTransport::replying(200, json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/modelo-planilha.com-planilha.json'), true));
+        Plugin::instance()->transport = FakeTransport::replying(200, json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $model), true));
 
         return $this->reloaded($opportunity);
     }
