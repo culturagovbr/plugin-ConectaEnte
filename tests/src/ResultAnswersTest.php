@@ -50,6 +50,7 @@ class ResultAnswersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Plugin::instance()->mode = Plugin::MODE_DEV;
         $this->app->mscache->delete('conectaente:result-form:1');
     }
 

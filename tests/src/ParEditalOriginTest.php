@@ -175,6 +175,7 @@ class ParEditalOriginTest extends TestCase
     protected function tearDown(): void
     {
         Plugin::instance()->transport = null;
+        Plugin::instance()->mode = Plugin::MODE_DEV;
 
         parent::tearDown();
     }
