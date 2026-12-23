@@ -17,6 +17,7 @@ $this->import('
     mc-currency-input
     mc-icon
     mc-loading
+    mc-modal
     mc-tab
 ');
 ?>
@@ -261,6 +262,13 @@ $this->import('
                         <button v-if="result.sendButton || isSending" type="button" class="button button--primary button--large conectaente-result-tab__send" :disabled="isSending || isSaving || refused.length > 0 || refusedCells > 0" :aria-busy="isSending" @click="send()">
                             {{ sendLabel }}
                         </button>
+                        <mc-modal ref="emptyConfirmation" title="<?php i::esc_attr_e('Enviar sem contemplados?') ?>">
+                            <p><?php i::_e('Este edital leva planilha de contemplados, e nenhuma inscrição foi aprovada na fase final. O resultado será publicado no CultBR sem contemplados.') ?></p>
+                            <template #actions="modal">
+                                <button type="button" class="button button--text" @click="modal.close()"><?php i::_e('Cancelar') ?></button>
+                                <button type="button" class="button button--primary" @click="sendWithoutAwarded(modal)"><?php i::_e('Enviar sem contemplados') ?></button>
+                            </template>
+                        </mc-modal>
                     </div>
                 </template>
             </mc-card>

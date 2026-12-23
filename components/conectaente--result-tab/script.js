@@ -301,7 +301,7 @@
                 return isNaN(date) ? value : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
             },
 
-            async send() {
+            async send(confirmedEmpty = false) {
                 this.requestingSend = true;
                 this.sendRefusal = null;
 
@@ -313,8 +313,13 @@
                         return;
                     }
 
-                    const response = await this.api.POST(Utils.createUrl('conectaente', 'resultSend', [this.entity.id]), { revision: this.result.revision });
+                    const response = await this.api.POST(Utils.createUrl('conectaente', 'resultSend', [this.entity.id]), { revision: this.result.revision, confirmedEmpty });
                     const body = await response.json().catch(() => null);
+
+                    if (body?.data?.confirmation) {
+                        this.$refs.emptyConfirmation.open();
+                        return;
+                    }
 
                     if (!response.ok) {
                         this.sendRefusal = body?.data?.message || this.text('erro_envio');
@@ -332,6 +337,11 @@
                 } finally {
                     this.requestingSend = false;
                 }
+            },
+
+            sendWithoutAwarded(modal) {
+                modal.close();
+                this.send(true);
             },
 
             announceOutcome() {

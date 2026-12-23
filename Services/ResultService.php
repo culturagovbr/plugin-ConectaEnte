@@ -17,6 +17,7 @@ use MapasCulturais\i;
 final class ResultService
 {
     const STRUCTURE_CACHE_SECONDS = 300;
+    const EMPTY_SPREADSHEET = 'emptySpreadsheet';
     const REQUEST_TIME_LIMIT_SECONDS = 10;
     const PUBLISHED_CACHE_PREFIX = 'conectaente:result-published:';
     const PUBLISHED_CACHE_SECONDS = 60;
@@ -158,9 +159,10 @@ final class ResultService
      * Confere o pedido de envio e o enfileira; devolve a recusa, ou a confirmação de que foi para a fila.
      *
      * @param ?string $revision a marca das respostas que a tela mostrava
-     * @return array{queued: bool, message: ?string, missing: int[], pendingRows: int} a mensagem acompanha a fila quando a conferência ficou para o job
+     * @param bool $confirmedEmpty o gestor já confirmou o envio sem contemplados
+     * @return array{queued: bool, message: ?string, missing: int[], pendingRows: int, confirmation?: string} a mensagem acompanha a fila quando a conferência ficou para o job
      */
-    public function requestSend(Opportunity $opportunity, ?string $revision = null): array
+    public function requestSend(Opportunity $opportunity, ?string $revision = null, bool $confirmedEmpty = false): array
     {
         $startedAt = microtime(true);
         $state = $this->stateOf($opportunity);
@@ -180,6 +182,10 @@ final class ResultService
 
         if ($message) {
             return $refusal($message);
+        }
+
+        if (!$confirmedEmpty && $this->plugin->resultSpreadsheet()->isRequired($opportunity) && $this->plugin->resultRows()->awardedTotal($opportunity) === 0) {
+            return ['confirmation' => self::EMPTY_SPREADSHEET] + $refusal(i::__('Este edital leva planilha de contemplados e não tem nenhum. Confirme para enviar o resultado sem ela.'));
         }
 
         // acima do teto a conferência do conteúdo fica para o job, que a repete antes do POST

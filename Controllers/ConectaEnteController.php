@@ -469,7 +469,9 @@ class ConectaEnteController extends \MapasCulturais\Controller
     function POST_resultSend()
     {
         $opportunity = $this->controlledOpportunity();
-        $request = Plugin::instance()->resultService()->requestSend($opportunity, isset($this->postData['revision']) ? (string) $this->postData['revision'] : null);
+        $revision = isset($this->postData['revision']) ? (string) $this->postData['revision'] : null;
+        $confirmedEmpty = filter_var($this->postData['confirmedEmpty'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $request = Plugin::instance()->resultService()->requestSend($opportunity, $revision, $confirmedEmpty);
 
         $request['queued'] ? $this->json(['queued' => true, 'result' => Plugin::instance()->resultService()->stateOf($opportunity)]) : $this->errorJson($request, 400);
     }

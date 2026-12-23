@@ -36,6 +36,7 @@ class ResultSendTest extends TestCase
 
     const STRUCTURE = ['id_formulario' => 109, 'id_formulario_versao' => 541, 'versao' => 12, 'secoes' => []];
     const NO_SPREADSHEET = ['possui_planilha' => false, 'campos' => []];
+    const SPREADSHEET = ['possui_planilha' => true, 'campos' => [['coluna' => 'observacao', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]];
     const NOT_FOUND = ['detail' => 'Resultado publicado não encontrado'];
 
     private ?RoutedTransport $transport = null;
@@ -79,6 +80,53 @@ class ResultSendTest extends TestCase
         $this->assertFalse($request['queued']);
         $this->assertNotEmpty($request['missing']);
         $this->assertNoResultJob();
+    }
+
+    function testAnEditalWithSpreadsheetAndNoAwardedAsksBeforeSending()
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+
+        $request = $this->resultService()->requestSend($opportunity);
+
+        $this->assertFalse($request['queued']);
+        $this->assertSame('emptySpreadsheet', $request['confirmation']);
+        $this->assertNoResultJob();
+        $this->assertNull($this->app->repo(Log::class)->findOneBy(['opportunityId' => $opportunity->id]), 'A pergunta não abre envio.');
+
+        $this->assertTrue($this->resultService()->requestSend($this->reloaded($opportunity), null, true)['queued']);
+    }
+
+    function testAnEditalWithAwardedDoesNotAsk()
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+        $registration = $this->registrationDirector->createSentRegistrations($opportunity->lastPhase, 1, proponent_type: 'Pessoa Física')[0];
+        $registration->status = \MapasCulturais\Entities\Registration::STATUS_APPROVED;
+        $registration->save(true);
+
+        $request = $this->resultService()->requestSend($this->reloaded($opportunity));
+
+        $this->assertArrayNotHasKey('confirmation', $request);
+        $this->assertTrue($request['queued']);
+    }
+
+    function testThePendingFormIsRefusedBeforeAskingAboutTheAwarded()
+    {
+        $structure = json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true);
+
+        $request = $this->resultService()->requestSend($this->readyEdital(structure: $structure, spreadsheet: self::SPREADSHEET));
+
+        $this->assertArrayNotHasKey('confirmation', $request);
+        $this->assertNotEmpty($request['missing']);
+    }
+
+    #[TestWith([[], 400])]
+    #[TestWith([['confirmedEmpty' => true], 200])]
+    function testTheRouteTakesTheConfirmation(array $body, int $status)
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+        $this->login($opportunity->owner->user);
+
+        $this->assertSame($status, $this->send($this->requestFactory->POST('conectaente', 'resultSend', [$opportunity->id], $body, ajax: true)));
     }
 
     function testAnAnswerThatNoLongerFitsIsNotQueued()
@@ -793,7 +841,7 @@ class ResultSendTest extends TestCase
         return $this->reloaded($opportunity);
     }
 
-    private function readyEdital(int $status = Opportunity::STATUS_ENABLED, ?array $structure = null, array $publishedReplies = []): Opportunity
+    private function readyEdital(int $status = Opportunity::STATUS_ENABLED, ?array $structure = null, array $publishedReplies = [], array $spreadsheet = self::NO_SPREADSHEET): Opportunity
     {
         $opportunity = $this->sealedOpportunity($status);
         $document = $this->resolveFederativeEntity($opportunity)->document;
@@ -808,7 +856,7 @@ class ResultSendTest extends TestCase
         $lastPhase->save(true);
 
         Plugin::instance()->mode = Plugin::MODE_LIVE;
-        $this->transport = $this->routes($publishedReplies ?: [RoutedTransport::json(404, self::NOT_FOUND)], structure: $structure);
+        $this->transport = $this->routes($publishedReplies ?: [RoutedTransport::json(404, self::NOT_FOUND)], structure: $structure, spreadsheet: $spreadsheet);
 
         return $this->reloaded($opportunity);
     }
@@ -826,11 +874,11 @@ class ResultSendTest extends TestCase
         return $opportunity;
     }
 
-    private function routes(array $publishedReplies, ?Response $postReply = null, ?array $structure = null): RoutedTransport
+    private function routes(array $publishedReplies, ?Response $postReply = null, ?array $structure = null, array $spreadsheet = self::NO_SPREADSHEET): RoutedTransport
     {
         $transport = new RoutedTransport([
             'GET /formularios/estrutura' => [RoutedTransport::json(200, $structure ?? self::STRUCTURE)],
-            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, self::NO_SPREADSHEET)],
+            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, $spreadsheet)],
             'GET /resultado/publicado' => $publishedReplies,
             'POST /resultado' => [$postReply ?? RoutedTransport::json(201, ['id_par_edital_resultado' => 777])],
         ]);
