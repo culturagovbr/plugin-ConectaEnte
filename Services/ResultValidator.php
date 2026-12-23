@@ -68,7 +68,7 @@ final class ResultValidator
             'texto', 'textarea' => $this->textError($question, $value),
             'número' => $this->numberError($question, $value),
             'moeda' => is_numeric($value) && $value >= 0 ? null : i::__('Informe um valor em reais, sem sinal negativo.'),
-            'data' => $this->isDate($value) ? null : i::__('Informe uma data válida.'),
+            'data' => $this->dateError($question, $value),
             'booleano' => is_bool($value) ? null : i::__('Responda sim ou não.'),
             'radio' => $this->choiceError($question, $value),
             'múltipla escolha', 'checkbox' => $this->choiceListError($question, $value),
@@ -182,6 +182,23 @@ final class ResultValidator
             !empty($config['numericoSomenteInteiros']) && (float) $value != (int) $value => i::__('Informe um número inteiro.'),
             $minimum !== null && $value < $minimum => sprintf(i::__('Informe um número a partir de %s.'), $minimum),
             $maximum !== null && $value > $maximum => sprintf(i::__('Informe um número até %s.'), $maximum),
+            default => null,
+        };
+    }
+
+    private function dateError(array $question, mixed $value): ?string
+    {
+        if (!$this->isDate($value)) {
+            return i::__('Informe uma data válida.');
+        }
+
+        $day = substr($value, 0, 10);
+        $minimum = $question['config']['dataMinima'] ?? null;
+        $maximum = $question['config']['dataMaxima'] ?? null;
+
+        return match (true) {
+            $minimum && $day < $minimum => sprintf(i::__('Informe uma data a partir de %s.'), (new DateTime($minimum))->format('d/m/Y')),
+            $maximum && $day > $maximum => sprintf(i::__('Informe uma data até %s.'), (new DateTime($maximum))->format('d/m/Y')),
             default => null,
         };
     }

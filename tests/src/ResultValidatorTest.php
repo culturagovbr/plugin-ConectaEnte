@@ -23,6 +23,8 @@ class ResultValidatorTest extends TestCase
             'número em texto' => [19147, 'dois'],
             'moeda negativa' => [19149, -1],
             'data inválida' => [19153, '15/12/2026'],
+            'data antes do mínimo' => [19153, '2023-12-31'],
+            'data depois do máximo' => [19153, '2031-01-01'],
             'booleano em texto' => [19152, 'sim'],
             'opção fora da lista' => [19144, 'fe_inexistente'],
             'complemento ausente' => [19144, 'fe_outros'],
@@ -50,6 +52,8 @@ class ResultValidatorTest extends TestCase
             'inteiro' => [19147, 4],
             'moeda' => [19149, 15000.5],
             'data' => [19153, '2026-12-15'],
+            'data no mínimo' => [19153, '2024-01-01'],
+            'data no máximo' => [19153, '2030-12-31'],
             'booleano' => [19152, false],
             'opção simples' => [19144, 'fe_tec'],
             'opção com complemento' => [19144, ['id' => 'fe_outros', 'complemento' => 'Termo de cessão de uso']],
@@ -63,6 +67,15 @@ class ResultValidatorTest extends TestCase
     function testTheValidatorAcceptsWhatTheStructureAllows(int $question, mixed $value)
     {
         $this->assertNull($this->error('estrutura.json', $question, $value));
+    }
+
+    function testTheDateWithoutDeclaredLimitsTakesAnyValidDate()
+    {
+        $question = ['id_questao_etapa' => 5, 'tipo_questao' => 'data', 'config' => []];
+        $validator = new ResultValidator(new ResultForm(['secoes' => [['etapas' => [['questoes' => [$question]]]]]]));
+
+        $this->assertNull($validator->error($question, '1999-01-01'));
+        $this->assertNotNull($validator->error($question, '1999-02-30'));
     }
 
     function testTheDynamicTableValidatesTheDocumentColumnByItsMask()
