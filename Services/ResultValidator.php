@@ -144,6 +144,7 @@ final class ResultValidator
 
         return match ($condition['operador'] ?? null) {
             'eq' => self::choiceId($source) === $expected,
+            'in' => in_array(self::choiceId($source), (array) $expected, true),
             'includes' => is_array($source) && in_array($expected, array_map([self::class, 'choiceId'], $source), true),
             default => false,
         };

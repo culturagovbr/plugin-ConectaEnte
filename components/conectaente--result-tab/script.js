@@ -476,6 +476,10 @@
                     return choiceId(source) === condition.valor;
                 }
 
+                if (condition.operador === 'in') {
+                    return [].concat(condition.valor).includes(choiceId(source));
+                }
+
                 if (condition.operador === 'includes') {
                     return Array.isArray(source) && source.map(choiceId).includes(condition.valor);
                 }
