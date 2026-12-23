@@ -109,6 +109,8 @@ O job confere a elegibilidade na hora de executar, não só no momento do dispar
 
 # Resultado do edital ao CultBR
 
+**Produção.** O envio do resultado depende de `GET /oportunidades/{id}/resultado/modelo-planilha`, que não está no contrato de produção da Conecta Ente (conferido em 22/12/2026). Até o CultBR publicar essa rota, a aba abre, mas nenhum resultado é enviado. O envio do edital não é afetado.
+
 Depois que o CultBR aceita o edital, quem tem `@control` sobre ele ganha a aba **"Resultado CultBR"**, que só aparece na raiz selada. O formulário vem da estrutura que o CultBR publica para o tipo de ação do edital (`conectaente_parTipoAcaoId`, gravado no aceite), com cache de 5 minutos. Ele só abre com o edital publicado ou arquivado, com `parEditalId` gravado, com o Ente Federado do selo igual ao que enviou o edital e com a fase final publicada; fora disso, a aba diz qual dessas condições falta.
 
 As respostas se gravam sozinhas, 1,5 s depois da última alteração. Inscritos e contemplados são calculados pelo Mapas (menos as contagens da 1.5 e da 3.1, que têm outras tags e são digitadas); o valor repassado vem sugerido (valor por vaga da faixa × contemplados) e fica editável, assim como a tabela de contemplados por categoria, que vai com a sugestão enquanto ninguém a altera. Respostas, de/para, estado do envio, id do edital no CultBR, tipo de ação e CNPJ de quem enviou ficam fora do alcance da API do core, na criação e na edição da oportunidade (`CultBrMetadata::PLUGIN_WRITTEN_KEYS`): só o plugin os escreve. As células da grade, que trazem CPF e CNPJ de terceiros, vivem em tabela própria (`conectaente_result_row`), não em metadado.
