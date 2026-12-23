@@ -133,10 +133,6 @@ return [
             ON opportunity_meta (value) WHERE key = 'conectaente_parEditalId'");
     },
 
-    'conectaente: recupera do histórico o tipo de ação e o Ente Federado de cada edital enviado' => function () {
-        \ConectaEnte\Migrations\RecoverParEditalOrigin::run();
-    },
-
     // as linhas existentes são todas envio de edital: o default as marca assim
     'conectaente: o histórico de envio separa o edital do resultado' => function () {
         __try("ALTER TABLE conectaente_log ADD COLUMN IF NOT EXISTS action VARCHAR(20) NOT NULL DEFAULT 'opportunity'");
@@ -175,5 +171,10 @@ return [
 
     'conectaente: o envio de resultado registra a conciliação do envio sem resposta' => function () {
         __try("ALTER TABLE conectaente_log ADD COLUMN IF NOT EXISTS reconciled_at TIMESTAMP(0) NULL");
+    },
+
+    // por último: lê o histórico, e a entidade já espera as colunas criadas acima
+    'conectaente: recupera do histórico o tipo de ação e o Ente Federado de cada edital enviado' => function () {
+        \ConectaEnte\Migrations\RecoverParEditalOrigin::run();
     },
 ];
