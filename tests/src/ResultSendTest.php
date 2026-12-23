@@ -82,6 +82,23 @@ class ResultSendTest extends TestCase
         $this->assertNoResultJob();
     }
 
+    function testAnUnknownRuleHoldsTheSendUntilThePluginIsUpdated()
+    {
+        $rule = fn(string $operator) => ['tipo' => 'visibilidade', 'quando' => ['fonteIdQuestaoEtapa' => 1, 'operador' => $operator, 'valor' => 'a'], 'efeito' => ['mostrar' => true]];
+        $question = fn(int $id, array $rules = []) => ['id_questao_etapa' => $id, 'tipo_questao' => 'texto', 'config' => ['regras' => ['itens' => $rules]]];
+        $questions = [$question(1), $question(2, [$rule('gt')]), $question(3, [$rule('eq'), $rule('gt')])];
+        $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => $questions]]]]] + self::STRUCTURE);
+
+        $state = $this->resultService()->stateOf($opportunity);
+        $request = $this->resultService()->requestSend($opportunity);
+
+        $this->assertSame(ResultState::PENDING, $state->state);
+        $this->assertSame([2], array_keys((array) $state->form['unrecognized']), 'A regra conhecida ainda esconde a terceira.');
+        $this->assertFalse($request['queued']);
+        $this->assertStringContainsString('Atualize o plugin', $request['message']);
+        $this->assertNoResultJob();
+    }
+
     function testTheSendStateFollowsTheSendAndItsDeadline()
     {
         $opportunity = $this->readyEdital();

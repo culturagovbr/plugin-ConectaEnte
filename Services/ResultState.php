@@ -36,9 +36,9 @@ final class ResultState implements JsonSerializable
     }
 
     /**
-     * O formulário aberto: pendente enquanto houver obrigatória sem resposta, resposta que não cabe ou linha da planilha incompleta.
+     * O formulário aberto: pendente enquanto houver obrigatória sem resposta, resposta que não cabe, linha da planilha incompleta ou questão que o plugin não reconhece.
      *
-     * @param array{answers: array, computed: array, suggested: array, missing: int[], unfit: object, stale: bool} $form
+     * @param array{answers: array, computed: array, suggested: array, missing: int[], unfit: object, unrecognized: object, stale: bool} $form
      */
     public static function withForm(array $structure, array $form, ?string $sendState = null, bool $sent = false): self
     {
@@ -53,7 +53,7 @@ final class ResultState implements JsonSerializable
 
     private static function isFilled(array $form): bool
     {
-        return !$form['missing'] && !(array) $form['unfit'] && empty($form['spreadsheetPending']);
+        return !$form['missing'] && !(array) $form['unfit'] && !(array) $form['unrecognized'] && empty($form['spreadsheetPending']);
     }
 
     /** Se o botão de envio aparece: com pendência ele também aparece, e a recusa lista o que falta. */

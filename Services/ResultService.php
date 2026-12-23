@@ -110,6 +110,7 @@ final class ResultService
             'revision' => $answers->revision($opportunity, $form),
             'prefilled' => (object) $answers->prefilled($opportunity, $form),
             'unfit' => (object) $answers->unfit($opportunity, $form),
+            'unrecognized' => (object) $answers->unrecognized($opportunity, $form),
             'computed' => (object) $answers->computed($opportunity, $form),
             'suggested' => (object) $answers->suggested($opportunity, $form),
             'mirrored' => (object) $answers->mirrored($opportunity, $form),
@@ -178,7 +179,7 @@ final class ResultService
             ResultState::COMPLETE, ResultState::SENT => null,
             ResultState::SENDING => i::__('Um envio deste resultado já está em andamento.'),
             ResultState::UNCERTAIN => i::__('O último envio ficou sem resposta e pode ter chegado ao CultBR. Recarregue a página em alguns minutos para conferir antes de enviar de novo.'),
-            ResultState::PENDING => i::__('O resultado tem pendências. Complete o formulário e a planilha antes de enviar.'),
+            ResultState::PENDING => (array) $state->form['unrecognized'] ? i::__('O formulário do CultBR tem questão que esta versão do plugin não reconhece. Atualize o plugin para enviar o resultado.') : i::__('O resultado tem pendências. Complete o formulário e a planilha antes de enviar.'),
             default => i::__('O resultado deste edital não pode ser enviado agora.'),
         };
 

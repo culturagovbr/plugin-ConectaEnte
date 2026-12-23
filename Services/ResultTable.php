@@ -10,7 +10,7 @@ final class ResultTable
     /** As colunas que levam documento sem o formulário dizer. */
     const DOCUMENT_COLUMNS = ['cpf' => 'cpf', 'cpf_integrante' => 'cpf', 'cnpj' => 'cnpj'];
 
-    /** @var list<array{key: string, label: string, required: bool, options: ?array, type: string, isReadOnly: bool, minimum: int|float|null, operands: ?list<string>, minChars: ?int, maxChars: ?int, mask: ?string}> */
+    /** @var list<array{key: string, label: string, required: bool, options: ?array, type: string, isReadOnly: bool, minimum: int|float|null, operands: ?list<string>, hasUnknownFormula: bool, minChars: ?int, maxChars: ?int, mask: ?string}> */
     public readonly array $columns;
     public readonly ?int $minRows;
     public readonly ?int $maxRows;
@@ -100,6 +100,11 @@ final class ResultTable
         return ($formula['tipo'] ?? null) === 'multiplicacao' ? array_column($formula['operandos'] ?? [], 'coluna') : null;
     }
 
+    private function hasUnknownFormula(array $column): bool
+    {
+        return (($column['tipo'] ?? null) === 'formula' || !empty($column['formula'])) && count($this->operands($column) ?? []) !== 2;
+    }
+
     private function fixedCells(array $row): array
     {
         $fixed = array_filter($row['celulas'] ?? [], fn($cell) => !empty($cell['fixado']));
@@ -118,6 +123,7 @@ final class ResultTable
             'isReadOnly' => !empty($column['somenteLeitura']),
             'minimum' => $column['valorMinimo'] ?? null,
             'operands' => $this->operands($column),
+            'hasUnknownFormula' => $this->hasUnknownFormula($column),
             'minChars' => $column['minCaracteres'] ?? null,
             'maxChars' => $column['maxCaracteres'] ?? null,
             'mask' => self::DOCUMENT_COLUMNS[$column['id'] ?? ''] ?? null,
@@ -138,6 +144,7 @@ final class ResultTable
             'isReadOnly' => !empty($column['readOnly']),
             'minimum' => $isText ? null : ($column['min'] ?? null),
             'operands' => null,
+            'hasUnknownFormula' => $type === 'formula',
             'minChars' => null,
             'maxChars' => $isText ? ($column['max'] ?? null) : null,
             'mask' => $column['mask'] ?? self::DOCUMENT_COLUMNS[$column['key'] ?? ''] ?? null,

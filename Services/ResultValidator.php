@@ -14,6 +14,9 @@ final class ResultValidator
     const ATTACHMENT_TYPES = ['anexo', 'múltiplos anexos'];
     const CHOICE_LIST_TYPES = ['múltipla escolha', 'checkbox'];
     const DOCUMENT_MASKS = ['documento', 'cpf', 'cnpj'];
+    const RULE_OPERATORS = ['eq', 'includes', 'in'];
+    const VALIDATION_RULES = ['DATA_MINIMA', 'DATA_MAXIMA'];
+    const COLUMN_TYPES = ['text', 'textarea', 'number', 'currency', 'dropdown', 'escolha_unica', 'multipla_escolha', 'date', 'formula'];
 
     public function __construct(private ResultForm $form)
     {
@@ -22,8 +25,8 @@ final class ResultValidator
     /** Se as regras de visibilidade deixam a questão à mostra, dadas as respostas atuais. */
     public function isVisible(array $question, array $answers): bool
     {
-        foreach ($question['config']['regras']['itens'] ?? [] as $rule) {
-            if (($rule['tipo'] ?? null) !== 'visibilidade') {
+        foreach ($this->rulesOf($question) as $rule) {
+            if (!$this->isKnownRule($rule)) {
                 continue;
             }
 
@@ -36,6 +39,22 @@ final class ResultValidator
         }
 
         return true;
+    }
+
+    /** O que a questão declara e o plugin não sabe conferir, ou null se ele reconhece tudo. */
+    public function unrecognized(array $question): ?string
+    {
+        $columns = in_array($question['tipo_questao'] ?? null, self::TABLE_TYPES, true) ? (new ResultTable($question))->columns : [];
+        $columnTypes = array_diff(array_column($columns, 'type'), self::COLUMN_TYPES);
+        $validations = array_diff(array_map(fn($rule) => (string) ($rule['tipoRegra'] ?? ''), $question['config']['regrasValidacao'] ?? []), self::VALIDATION_RULES);
+
+        return match (true) {
+            (bool) array_filter($this->rulesOf($question), fn($rule) => !$this->isKnownRule($rule)) => i::__('regra de exibição desconhecida'),
+            (bool) $columnTypes => sprintf(i::__('tipo de coluna desconhecido: %s'), implode(', ', $columnTypes)),
+            in_array(true, array_column($columns, 'hasUnknownFormula'), true) => i::__('fórmula de cálculo desconhecida'),
+            (bool) $validations => sprintf(i::__('regra de validação desconhecida: %s'), implode(', ', $validations)),
+            default => null,
+        };
     }
 
     /** @return int[] obrigatórias visíveis e editáveis ainda sem resposta */
@@ -135,6 +154,20 @@ final class ResultValidator
         }
 
         return true;
+    }
+
+    private function rulesOf(array $question): array
+    {
+        return $question['config']['regras']['itens'] ?? [];
+    }
+
+    private function isKnownRule(array $rule): bool
+    {
+        $condition = $rule['quando'] ?? [];
+
+        return ($rule['tipo'] ?? null) === 'visibilidade'
+            && in_array($condition['operador'] ?? null, self::RULE_OPERATORS, true)
+            && $this->form->question((int) ($condition['fonteIdQuestaoEtapa'] ?? 0)) !== null;
     }
 
     private function matches(array $condition, array $answers): bool

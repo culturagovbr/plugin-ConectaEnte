@@ -206,6 +206,80 @@ class ResultValidatorTest extends TestCase
         $this->assertFalse((new ResultValidator($form))->isVisible($question, [18920 => ['enq_i']]));
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith(['b', true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['id' => 'b', 'complemento' => 'x'], true])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['c', false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([null, false])]
+    function testTheInRuleLooksForTheAnswerInTheExpectedList(mixed $answer, bool $isVisible)
+    {
+        $question = $this->ruled(['tipo' => 'visibilidade', 'quando' => ['fonteIdQuestaoEtapa' => 1, 'operador' => 'in', 'valor' => ['a', 'b']], 'efeito' => ['mostrar' => true]]);
+        $validator = $this->validatorOf($question);
+
+        $this->assertSame($isVisible, $validator->isVisible($question, [1 => $answer]));
+        $this->assertNull($validator->unrecognized($question));
+    }
+
+    static function unknownRules(): array
+    {
+        $known = ['tipo' => 'visibilidade', 'quando' => ['fonteIdQuestaoEtapa' => 1, 'operador' => 'eq', 'valor' => 'a'], 'efeito' => ['mostrar' => true]];
+
+        return [
+            'operador' => [['quando' => ['operador' => 'gt'] + $known['quando']] + $known],
+            'tipo de regra' => [['tipo' => 'obrigatoriedade'] + $known],
+            'fonte fora do formulário' => [['quando' => ['fonteIdQuestaoEtapa' => 99] + $known['quando']] + $known],
+        ];
+    }
+
+    #[DataProvider('unknownRules')]
+    function testTheUnknownRuleShowsAndBlocksTheQuestion(array $rule)
+    {
+        $question = $this->ruled($rule);
+        $validator = $this->validatorOf($question);
+
+        $this->assertTrue($validator->isVisible($question, []));
+        $this->assertStringContainsString('regra de exibição', $validator->unrecognized($question));
+    }
+
+    static function configurations(): array
+    {
+        $multiply = fn(array $operands) => ['tipo' => 'multiplicacao', 'operandos' => array_map(fn($key) => ['coluna' => $key], $operands)];
+        $table = fn(array $column) => ['tabela' => ['colunas' => [['id' => 'x', 'nome' => 'X'] + $column]]];
+
+        return [
+            'coluna conhecida' => ['tabela', $table(['tipo' => 'currency']), null],
+            'coluna desconhecida' => ['tabela', $table(['tipo' => 'mapa']), 'mapa'],
+            'coluna dinâmica desconhecida' => ['Tabela Dinâmica', ['columns' => [['key' => 'x', 'type' => 'mapa']]], 'mapa'],
+            'coluna dinâmica calculada' => ['Tabela Dinâmica', ['columns' => [['key' => 'x', 'type' => 'formula']]], 'fórmula'],
+            'multiplicação de duas' => ['tabela', $table(['tipo' => 'formula', 'formula' => $multiply(['a', 'b'])]), null],
+            'multiplicação de três' => ['tabela', $table(['tipo' => 'formula', 'formula' => $multiply(['a', 'b', 'c'])]), 'fórmula'],
+            'soma' => ['tabela', $table(['tipo' => 'formula', 'formula' => ['tipo' => 'soma'] + $multiply(['a', 'b'])]), 'fórmula'],
+            'soma em coluna de valor' => ['tabela', $table(['tipo' => 'currency', 'formula' => ['tipo' => 'soma']]), 'fórmula'],
+            'coluna calculada sem fórmula' => ['tabela', $table(['tipo' => 'formula']), 'fórmula'],
+            'limites de data' => ['data', ['regrasValidacao' => [['tipoRegra' => 'DATA_MINIMA'], ['tipoRegra' => 'DATA_MAXIMA']]], null],
+            'validação desconhecida' => ['data', ['regrasValidacao' => [['tipoRegra' => 'DIA_UTIL']]], 'DIA_UTIL'],
+        ];
+    }
+
+    #[DataProvider('configurations')]
+    function testTheUnknownConfigurationBlocksTheQuestion(string $type, array $config, ?string $reason)
+    {
+        $question = ['id_questao_etapa' => 2, 'tipo_questao' => $type, 'config' => $config];
+        $found = $this->validatorOf($question)->unrecognized($question);
+
+        $reason === null ? $this->assertNull($found) : $this->assertStringContainsString($reason, (string) $found);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['estrutura.json'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['estrutura.acao-5.json'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['estrutura.acao-9.json'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['estrutura.acao-14.json'])]
+    function testTheFormsOfTodayHaveNothingUnknown(string $fixture)
+    {
+        $form = $this->form($fixture);
+
+        $this->assertSame([], array_filter(array_map((new ResultValidator($form))->unrecognized(...), $form->questions())));
+    }
+
     function testAnInvisibleRequiredQuestionIsNotMissing()
     {
         $form = $this->form('estrutura.json');
@@ -237,6 +311,16 @@ class ResultValidatorTest extends TestCase
         $form = $this->form($fixture);
 
         return (new ResultValidator($form))->error($form->question($question), $value);
+    }
+
+    private function ruled(array $rule): array
+    {
+        return ['id_questao_etapa' => 2, 'tipo_questao' => 'texto', 'config' => ['regras' => ['itens' => [$rule]]]];
+    }
+
+    private function validatorOf(array $question): ResultValidator
+    {
+        return new ResultValidator(new ResultForm(['secoes' => [['etapas' => [['questoes' => [['id_questao_etapa' => 1, 'tipo_questao' => 'radio'], $question]]]]]]));
     }
 
     private function form(string $fixture): ResultForm

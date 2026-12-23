@@ -2,6 +2,7 @@
 (() => {
     const AUTOSAVE_DELAY = 1500;
     const SENDING_POLL_INTERVAL = 5000;
+    const RULE_OPERATORS = ['eq', 'includes', 'in'];
     const OPEN_STATES = ['pending', 'complete', 'sent', 'sending', 'uncertain'];
     const COMPLETE_STATES = ['complete', 'sent'];
     const CHOICE_LIST_TYPES = ['múltipla escolha', 'checkbox'];
@@ -139,6 +140,10 @@
 
             unfit() {
                 return Object.keys(this.result?.unfit || {}).map((id) => this.questionsById[id]).filter(Boolean);
+            },
+
+            unrecognized() {
+                return Object.keys(this.result?.unrecognized || {}).map((id) => this.questionsById[id]).filter(Boolean);
             },
 
             missing() {
@@ -473,8 +478,12 @@
 
             isVisible(question) {
                 return (question.config?.regras?.itens || [])
-                    .filter((rule) => rule.tipo === 'visibilidade')
+                    .filter((rule) => this.isKnownRule(rule))
                     .every((rule) => this.ruleMatches(rule.quando || {}) === (rule.efeito?.mostrar ?? true));
+            },
+
+            isKnownRule(rule) {
+                return rule.tipo === 'visibilidade' && RULE_OPERATORS.includes(rule.quando?.operador) && !!this.questionsById[rule.quando.fonteIdQuestaoEtapa];
             },
 
             ruleMatches(condition) {

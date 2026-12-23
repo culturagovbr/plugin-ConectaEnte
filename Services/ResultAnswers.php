@@ -176,6 +176,16 @@ final class ResultAnswers
         return (new ResultValidator($form))->missing(array_diff_key($answers, $this->unfit($opportunity, $form)), $this->computed($opportunity, $form));
     }
 
+    /** @return array<int, string> o que o plugin não reconhece em cada questão visível */
+    public function unrecognized(Opportunity $opportunity, ResultForm $form): array
+    {
+        $known = $this->computed($opportunity, $form) + $this->toSend($opportunity, $form);
+        $validator = new ResultValidator($form);
+        $visible = array_filter($form->questions(), fn($question) => $validator->isVisible($question, $known));
+
+        return array_filter(array_map($validator->unrecognized(...), $visible));
+    }
+
     /** @return array<int, string> por que cada resposta gravada, visível e editável não cabe mais no formulário */
     public function unfit(Opportunity $opportunity, ResultForm $form): array
     {

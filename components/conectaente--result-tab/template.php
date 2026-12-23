@@ -65,6 +65,10 @@ $this->import('
                                     </label>
                                     <small v-if="question.descricao" class="field__description">{{ question.descricao }}</small>
 
+                                    <mc-alert v-if="result.unrecognized?.[question.id_questao_etapa]" type="danger" small>
+                                        <?php i::_e('Esta versão do plugin não reconhece tudo nesta questão, e o envio fica bloqueado até a atualização do plugin:') ?> {{ result.unrecognized[question.id_questao_etapa] }}
+                                    </mc-alert>
+
                                     <mc-alert v-if="!isSupported(question)" type="warning" small>
                                         <?php i::_e('Este tipo de questão ainda não é suportado pelo plugin:') ?> {{ question.tipo_questao }}
                                     </mc-alert>
@@ -224,6 +228,12 @@ $this->import('
                         <mc-alert type="warning" small><?php i::_e('Faltam estas questões obrigatórias:') ?></mc-alert>
                         <ul class="conectaente-result-tab__missing">
                             <li v-for="question in missing" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
+                        </ul>
+                    </template>
+                    <template v-if="unrecognized.length">
+                        <mc-alert type="danger" small><?php i::_e('O plugin precisa ser atualizado para enviar este resultado. Ele não reconhece estas questões:') ?></mc-alert>
+                        <ul class="conectaente-result-tab__missing">
+                            <li v-for="question in unrecognized" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
                         </ul>
                     </template>
                     <template v-if="unfit.length">
