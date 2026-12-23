@@ -82,7 +82,7 @@ Enquanto um envio está em curso, salvar de novo não o interrompe nem enfileira
 
 ## O que o gestor vê
 
-Três metadados na oportunidade registram o desfecho da última tentativa:
+Quatro metadados na oportunidade registram o envio do edital:
 
 | chave | o que guarda |
 |---|---|
@@ -111,9 +111,9 @@ O job confere a elegibilidade na hora de executar, não só no momento do dispar
 
 **Produção.** O envio do resultado depende de `GET /oportunidades/{id}/resultado/modelo-planilha`, que não está no contrato de produção da Conecta Ente (conferido em 22/12/2026). Até o CultBR publicar essa rota, a aba abre, mas nenhum resultado é enviado. O envio do edital não é afetado.
 
-Depois que o CultBR aceita o edital, quem tem `@control` sobre ele ganha a aba **"Resultado CultBR"**, que só aparece na raiz selada. O formulário vem da estrutura que o CultBR publica para o tipo de ação do edital (`conectaente_parTipoAcaoId`, gravado no aceite), com cache de 5 minutos. Ele só abre com o edital publicado ou arquivado, com `parEditalId` gravado, com o Ente Federado do selo igual ao que enviou o edital e com a fase final publicada; fora disso, a aba diz qual dessas condições falta.
+Quem tem `@control` sobre o edital vê a aba **"Resultado CultBR"** na raiz selada, mesmo antes de o CultBR aceitar o edital. O formulário vem da estrutura que o CultBR publica para o tipo de ação do edital (`conectaente_parTipoAcaoId`, gravado no aceite), com cache de 5 minutos. Ele só abre com o edital publicado ou arquivado, com `parEditalId` gravado, com o Ente Federado do selo igual ao que enviou o edital e com a fase final publicada; fora disso, a aba diz qual dessas condições falta.
 
-As respostas se gravam sozinhas, 1,5 s depois da última alteração. Inscritos e contemplados são calculados pelo Mapas (menos as contagens da 1.5 e da 3.1, que têm outras tags e são digitadas); o valor repassado vem sugerido (valor por vaga da faixa × contemplados) e fica editável, assim como a tabela de contemplados por categoria, que vai com a sugestão enquanto ninguém a altera. Respostas, de/para, estado do envio, id do edital no CultBR, tipo de ação e CNPJ de quem enviou ficam fora do alcance da API do core, na criação e na edição da oportunidade (`CultBrMetadata::PLUGIN_WRITTEN_KEYS`): só o plugin os escreve. As células da grade, que trazem CPF e CNPJ de terceiros, vivem em tabela própria (`conectaente_result_row`), não em metadado.
+As respostas se gravam sozinhas, 1,5 s depois da última alteração. Inscritos e contemplados são calculados pelo Mapas (menos as contagens da 1.5 e da 3.1, que têm outras tags e são digitadas); o valor repassado vem sugerido (valor por vaga da faixa × contemplados) e fica editável, assim como a tabela de contemplados por categoria, que vai com a sugestão enquanto ninguém a altera. Respostas, de/para, estado do envio do resultado, id do edital no CultBR, tipo de ação e CNPJ de quem enviou ficam fora do alcance da API do core, na criação e na edição da oportunidade (`CultBrMetadata::PLUGIN_WRITTEN_KEYS`): só o plugin os escreve. As células da grade, que trazem CPF e CNPJ de terceiros, vivem em tabela própria (`conectaente_result_row`), não em metadado.
 
 **Formulário que muda de versão.** O CultBR republica os formulários, e os ids das questões mudam. Cada resposta é gravada com o `id_questao`, que não muda, e é levada para a versão nova quando a questão continua com o mesmo tipo. A que não couber é listada na aba, para preencher de novo, e o arquivo de questão que saiu do formulário é apagado na primeira gravação. Resposta gravada antes da v1.2.0 não tem o `id_questao` e não é levada.
 
