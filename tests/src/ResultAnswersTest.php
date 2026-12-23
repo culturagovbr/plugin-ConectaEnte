@@ -360,6 +360,24 @@ class ResultAnswersTest extends TestCase
         $this->assertFalse($this->answers()->saved($opportunity)['answers'][self::AS_PLANNED]);
     }
 
+    function testTheListOfWhatWasLeftBehindSurvivesAnotherVersion()
+    {
+        $structure = $this->structure('estrutura.json');
+        $this->changeQuestion($structure, self::TRANSFERRED, ['tipo_questao' => 'texto']);
+        $opportunity = $this->savedInThePreviousVersion([self::OLD_TRANSFERRED => 15000]);
+        $this->answers()->save($opportunity, new ResultForm($structure), [self::COMMENT_AS_PLANNED => 'Texto']);
+
+        $structure['id_formulario_versao'] = 99001;
+        $this->changeQuestion($structure, self::COMMENT_AS_PLANNED, ['id_questao' => 99999]);
+        $form = new ResultForm($structure);
+        $names = ['Valor total repassado do edital', 'Comentários e Observações'];
+        $opportunity = $this->reloaded($opportunity);
+        $this->assertSame($names, array_column($this->answers()->notCarried($opportunity, $form), 'name'));
+
+        $this->answers()->save($opportunity, $form, [self::AS_PLANNED => true]);
+        $this->assertSame($names, array_column($this->answers()->notCarried($this->reloaded($opportunity), $form), 'name'));
+    }
+
     function testTheAnswerThatFollowsAndDoesNotFitAsksForCorrection()
     {
         $structure = $this->structure('estrutura.json');

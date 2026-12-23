@@ -27,6 +27,7 @@ O resultado de edital acompanha os formulários e as regras que a Conecta Ente p
 - Resposta gravada que deixou de caber no formulário aparece com o motivo e segura o envio.
 - A comissão avaliadora segue as colunas de cada ação, não guarda o CPF do avaliador e não traz avaliador da fase de execução.
 - Arquivo de questão que saiu do formulário é apagado.
+- A lista do que precisa ser preenchido de novo continua completa quando o formulário muda de versão mais de uma vez.
 - CPF e CNPJ são mascarados no histórico em qualquer coluna, e o valor recusado sai da descrição guardada.
 - Id do edital no CultBR, tipo de ação e Ente Federado de origem não são mais aceitos pela API do core.
 - Depois de uma recusa, o formulário e o modelo de planilha são lidos de novo no CultBR.

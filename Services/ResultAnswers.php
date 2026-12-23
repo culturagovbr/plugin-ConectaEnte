@@ -97,7 +97,7 @@ final class ResultAnswers
     {
         $lost = array_filter($this->carried($opportunity, $form)['lost'], fn($entry) => !ResultValidator::isEmpty($entry['answer']));
 
-        return $this->isStale($opportunity, $form) ? array_values(array_map(fn($entry) => ['name' => $entry['name'], 'reason' => $entry['reason']], $lost)) : $this->saved($opportunity)['notCarried'];
+        return [...$this->saved($opportunity)['notCarried'], ...array_map(fn($entry) => ['name' => $entry['name'], 'reason' => $entry['reason']], array_values($lost))];
     }
 
     /** @return list<array{fileId: int, name: string}> os arquivos cuja questão a troca de versão deixou para trás */
