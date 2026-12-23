@@ -238,6 +238,8 @@ final class ResultSender
             'totalRows' => $errors->totalRows ?? count($errors->rows),
             'detail' => $errors->detail,
         ];
+        $this->plugin->resultService()->forgetStructure($opportunity);
+        $this->plugin->resultSpreadsheet()->forgetModel($opportunity);
         $this->recordStatus($opportunity, self::STATUS_REJECTED, $result->message);
     }
 

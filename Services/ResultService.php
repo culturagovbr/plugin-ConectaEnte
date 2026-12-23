@@ -376,6 +376,12 @@ final class ResultService
         return $read->unreachable ? 'unreachable' : 'rejected';
     }
 
+    /** A próxima leitura busca a estrutura no CultBR. */
+    public function forgetStructure(Opportunity $opportunity): void
+    {
+        App::i()->mscache->delete($this->structureCacheKey($opportunity));
+    }
+
     private function structureCacheKey(Opportunity $opportunity): string
     {
         return 'conectaente:result-form:' . (int) $opportunity->getMetadata(CultBrMetadata::PAR_ACTION_TYPE_ID);

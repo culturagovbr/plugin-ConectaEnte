@@ -46,7 +46,7 @@ final class ResultSpreadsheet
     public function model(Opportunity $opportunity): ApiRead
     {
         $parEditalId = (int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID);
-        $key = "conectaente:result-spreadsheet:{$parEditalId}";
+        $key = $this->modelCacheKey($parEditalId);
         $cached = App::i()->mscache->fetch($key);
 
         if (is_array($cached)) {
@@ -61,6 +61,17 @@ final class ResultSpreadsheet
         }
 
         return $read;
+    }
+
+    /** A próxima leitura busca o modelo no CultBR. */
+    public function forgetModel(Opportunity $opportunity): void
+    {
+        App::i()->mscache->delete($this->modelCacheKey((int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID)));
+    }
+
+    private function modelCacheKey(int $parEditalId): string
+    {
+        return "conectaente:result-spreadsheet:{$parEditalId}";
     }
 
     /** A coluna que, sem campo ligado, vem do tipo de proponente da inscrição. */

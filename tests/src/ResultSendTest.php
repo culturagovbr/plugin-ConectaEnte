@@ -15,6 +15,7 @@ use ConectaEnte\Services\ResultState;
 use ConectaEnte\Services\SendOutcome;
 use MapasCulturais\Entities\Job;
 use MapasCulturais\Entities\Opportunity;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Abstract\TestCase;
 use Tests\ConectaEnte\Doubles\FakeTransport;
 use Tests\ConectaEnte\Doubles\RoutedTransport;
@@ -507,6 +508,27 @@ class ResultSendTest extends TestCase
         $this->assertSame("Valor fora da lista: '…'.", $errors['rows'][0]['descricao']);
         $this->assertArrayNotHasKey('indice', $errors['rows'][0]);
         $this->assertSame(1, $errors['totalRows']);
+    }
+
+    #[TestWith([422, ['message' => 'Erro.', 'errors' => []], true])]
+    #[TestWith([400, ['detail' => 'Recusado.'], true])]
+    #[TestWith([201, ['id_par_edital_resultado' => 777], false])]
+    #[TestWith([500, [], false])]
+    function testOnlyTheRefusalMakesTheNextReadGoToTheCultBr(int $status, array $reply, bool $isRead)
+    {
+        $opportunity = $this->readyEdital();
+        $this->transport = $this->routes([RoutedTransport::json(404, self::NOT_FOUND)], RoutedTransport::json($status, $reply));
+        $this->runSend($opportunity);
+
+        Plugin::instance()->transport = new RoutedTransport([
+            'GET /formularios/estrutura' => [RoutedTransport::json(200, ['id_formulario_versao' => 542] + self::STRUCTURE)],
+            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, ['motivo' => 'Modelo novo'] + self::NO_SPREADSHEET)],
+            'GET /resultado/publicado' => [RoutedTransport::json(404, self::NOT_FOUND)],
+        ]);
+        $opportunity = $this->reloaded($opportunity);
+
+        $this->assertSame($isRead, ($this->resultService()->stateOf($opportunity)->structure['id_formulario_versao'] ?? null) === 542);
+        $this->assertSame($isRead, isset(Plugin::instance()->resultSpreadsheet()->model($opportunity)->body['motivo']));
     }
 
     function testAnUnauthorizedSendIsRejectedWithTheReason()
