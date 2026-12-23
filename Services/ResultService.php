@@ -17,6 +17,7 @@ use MapasCulturais\i;
 final class ResultService
 {
     const STRUCTURE_CACHE_SECONDS = 300;
+    const EMPTY_SPREADSHEET = 'emptySpreadsheet';
     const REQUEST_TIME_LIMIT_SECONDS = 10;
     const PUBLISHED_CACHE_PREFIX = 'conectaente:result-published:';
     const PUBLISHED_CACHE_SECONDS = 60;
@@ -106,14 +107,16 @@ final class ResultService
             'unavailableAttachments' => $form->unavailableAttachmentIds(),
             'lastSend' => $this->lastSend($opportunity, $form),
             'answers' => (object) $answers->forScreen($opportunity, $form),
-            'revision' => $answers->revision($opportunity),
-            'committee' => (object) $answers->committee($opportunity, $form),
-            'incompleteCommittee' => (object) $answers->incompleteCommittee($opportunity, $form),
+            'revision' => $answers->revision($opportunity, $form),
+            'prefilled' => (object) $answers->prefilled($opportunity, $form),
+            'unfit' => (object) $answers->unfit($opportunity, $form),
+            'unrecognized' => (object) $answers->unrecognized($opportunity, $form),
             'computed' => (object) $answers->computed($opportunity, $form),
             'suggested' => (object) $answers->suggested($opportunity, $form),
             'mirrored' => (object) $answers->mirrored($opportunity, $form),
             'missing' => $answers->missing($opportunity, $form),
             'stale' => $answers->isStale($opportunity, $form),
+            'notCarried' => $answers->notCarried($opportunity, $form),
             'spreadsheetPending' => $this->plugin->resultRows()->pendingRowCount($opportunity),
         ], $sendState, $published);
     }
@@ -138,11 +141,17 @@ final class ResultService
     }
 
     // em envio esconde o botão; incerto só sai com uma leitura determinada do publicado, que concilia o envio sem resposta
+    /** Se há envio de resultado em andamento, sem montar o estado inteiro. */
+    public function isSending(Opportunity $opportunity): bool
+    {
+        return (bool) $this->plugin->sendLogger()->pendingResultSend($opportunity);
+    }
+
     private function sendState(Opportunity $opportunity): ?string
     {
         $sender = $this->plugin->resultSender();
 
-        if ($this->plugin->sendLogger()->pendingResultSend($opportunity)) {
+        if ($this->isSending($opportunity)) {
             return ResultState::SENDING;
         }
 
@@ -157,9 +166,10 @@ final class ResultService
      * Confere o pedido de envio e o enfileira; devolve a recusa, ou a confirmação de que foi para a fila.
      *
      * @param ?string $revision a marca das respostas que a tela mostrava
-     * @return array{queued: bool, message: ?string, missing: int[], pendingRows: int} a mensagem acompanha a fila quando a conferência ficou para o job
+     * @param bool $confirmedEmpty o gestor já confirmou o envio sem contemplados
+     * @return array{queued: bool, message: ?string, missing: int[], pendingRows: int, confirmation?: string} a mensagem acompanha a fila quando a conferência ficou para o job
      */
-    public function requestSend(Opportunity $opportunity, ?string $revision = null): array
+    public function requestSend(Opportunity $opportunity, ?string $revision = null, bool $confirmedEmpty = false): array
     {
         $startedAt = microtime(true);
         $state = $this->stateOf($opportunity);
@@ -169,7 +179,7 @@ final class ResultService
             ResultState::COMPLETE, ResultState::SENT => null,
             ResultState::SENDING => i::__('Um envio deste resultado já está em andamento.'),
             ResultState::UNCERTAIN => i::__('O último envio ficou sem resposta e pode ter chegado ao CultBR. Recarregue a página em alguns minutos para conferir antes de enviar de novo.'),
-            ResultState::PENDING => i::__('O resultado tem pendências. Complete o formulário e a planilha antes de enviar.'),
+            ResultState::PENDING => (array) $state->form['unrecognized'] ? i::__('O formulário do CultBR tem questão que esta versão do plugin não reconhece. Atualize o plugin para enviar o resultado.') : i::__('O resultado tem pendências. Complete o formulário e a planilha antes de enviar.'),
             default => i::__('O resultado deste edital não pode ser enviado agora.'),
         };
 
@@ -179,6 +189,10 @@ final class ResultService
 
         if ($message) {
             return $refusal($message);
+        }
+
+        if (!$confirmedEmpty && $this->plugin->resultSpreadsheet()->isRequired($opportunity) && $this->plugin->resultRows()->awardedTotal($opportunity) === 0) {
+            return ['confirmation' => self::EMPTY_SPREADSHEET] + $refusal(i::__('Este edital leva planilha de contemplados e não tem nenhum. Confirme para enviar o resultado sem ela.'));
         }
 
         // acima do teto a conferência do conteúdo fica para o job, que a repete antes do POST
@@ -260,9 +274,13 @@ final class ResultService
             return ['_' => sprintf(i::__('O formulário de resultado não está disponível (%s).'), $state->state)];
         }
 
-        $before = $this->plugin->resultAnswers()->saved($opportunity)['answers'];
-        $errors = $this->plugin->resultAnswers()->save($opportunity, $this->formOf($opportunity, $state->structure), $answers);
-        $after = $this->plugin->resultAnswers()->saved($opportunity)['answers'];
+        $form = $this->formOf($opportunity, $state->structure);
+        $resultAnswers = $this->plugin->resultAnswers();
+        $before = $resultAnswers->current($opportunity, $form);
+        $lostFiles = $resultAnswers->lostFiles($opportunity, $form);
+        $errors = $resultAnswers->save($opportunity, $form, $answers);
+        $after = $resultAnswers->current($opportunity, $form);
+        $this->plugin->resultAttachments()->discard($opportunity, $lostFiles);
         $this->settleRefusals($opportunity, 'fields', fn($field) => isset($field['questionId']) && json_encode($before[$field['questionId']] ?? null) !== json_encode($after[$field['questionId']] ?? null));
 
         return $errors;
@@ -289,6 +307,7 @@ final class ResultService
             $mapping['columns'][$column] ?? null,
             $mapping['equivalences'][$column] ?? [],
             array_column($mapping['documents'], $kinds[$column] ?? ''),
+            ResultSpreadsheet::isAwardedNameColumn(['coluna' => $column]) ? $mapping['names'] : [],
         ];
 
         $before = $spreadsheet->mapping($opportunity);
@@ -368,6 +387,12 @@ final class ResultService
     private function unavailableReason(ApiRead $read): string
     {
         return $read->unreachable ? 'unreachable' : 'rejected';
+    }
+
+    /** A próxima leitura busca a estrutura no CultBR. */
+    public function forgetStructure(Opportunity $opportunity): void
+    {
+        App::i()->mscache->delete($this->structureCacheKey($opportunity));
     }
 
     private function structureCacheKey(Opportunity $opportunity): string

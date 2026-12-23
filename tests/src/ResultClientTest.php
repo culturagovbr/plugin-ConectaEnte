@@ -2,6 +2,7 @@
 
 namespace Tests\ConectaEnte;
 
+use ConectaEnte\Http\ApiErrors;
 use ConectaEnte\Http\Client;
 use ConectaEnte\Http\Response;
 use ConectaEnte\Http\Transport\FixtureTransport;
@@ -20,7 +21,7 @@ class ResultClientTest extends TestCase
 
     const REQUIRED_MISSING = [
         'message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Declarações com assinatura via certificado digital do govbr..',
-        'errors' => [['field' => 'questao:13934', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '13934']]],
+        'errors' => [['field' => 'questao:19164', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '19164']]],
         'error_count' => 1,
     ];
 
@@ -180,7 +181,7 @@ class ResultClientTest extends TestCase
 
         $this->assertFalse($result->accepted);
         $this->assertSame(422, $result->status);
-        $this->assertSame([['questionId' => 13934, 'field' => 'questao:13934', 'message' => 'Esta questão é obrigatória.']], $result->errors->fields);
+        $this->assertSame([['questionId' => 19164, 'field' => 'questao:19164', 'message' => 'Esta questão é obrigatória.']], $result->errors->fields);
         $this->assertStringContainsString('questões obrigatórias', $result->message);
     }
 
@@ -211,6 +212,16 @@ class ResultClientTest extends TestCase
         $this->assertSame('Edital não permite resultados.', $result->message);
     }
 
+    function testTheDetailInObjectBringsTheMessageAndTheRefusedQuestions()
+    {
+        $errors = ApiErrors::fromBody(['detail' => ['message' => 'Questões não pertencem à versão do envio', 'ids' => [7914, '7915', 'x', null]]]);
+
+        $this->assertSame('Questões não pertencem à versão do envio', $errors->detail);
+        $this->assertSame([7914, 7915], array_column($errors->fields, 'questionId'));
+        $this->assertSame([], ApiErrors::fromBody(['detail' => ['ids' => [7914]]])->fields, 'Sem a mensagem não é a forma conhecida.');
+        $this->assertSame('campo: inválido', ApiErrors::fromBody(['detail' => [['loc' => ['body', 'campo'], 'msg' => 'inválido']]])->detail);
+    }
+
     function testAServerErrorLeavesTheResultWithoutAnswer()
     {
         $result = (new Client(self::HOST, FakeTransport::replying(502, '<html>Bad Gateway</html>')))->sendResult('um-token', 53781, []);
@@ -228,6 +239,24 @@ class ResultClientTest extends TestCase
         $this->assertSame(['linhas' => ['total' => 1, 'hash' => 'abc']], $client->exchanges()[0]->requestPayload, 'As linhas trazem CPF de terceiros e não vão ao histórico.');
     }
 
+    public static function refusedDescriptions(): array
+    {
+        return [
+            'monetário' => ["Valor monetário inválido: '1.500'. Informe até duas casas (ex: 1500,00 ou 1.500,00)", '1.500', "Valor monetário inválido: '…'. Informe até duas casas (ex: 1500,00 ou 1.500,00)"],
+            'opção de lista' => ["Fora da lista: 'Povos indígenas'", 'Povos indígenas', "Fora da lista: '…'"],
+            'uma das opções enviadas' => ["Fora da lista: 'Ciganos'.", 'Ribeirinhos | Ciganos', "Fora da lista: '…'."],
+            'só a ocorrência inteira' => ['Valor 1 inválido, como 1500.00 ou 2.1', 1, 'Valor … inválido, como 1500.00 ou 2.1'],
+            'vazio' => ['Campo obrigatório não preenchido (em caso de MEI).', '', 'Campo obrigatório não preenchido (em caso de MEI).'],
+            'ausente' => ['Campo obrigatório não preenchido', null, 'Campo obrigatório não preenchido'],
+        ];
+    }
+
+    #[DataProvider('refusedDescriptions')]
+    function testTheReceivedValueLeavesTheDescription(string $description, mixed $received, string $expected)
+    {
+        $this->assertSame(['linha' => 2, 'descricao' => $expected], ApiErrors::withoutReceivedValue(['linha' => 2, 'descricao' => $description, 'valor_recebido' => $received]));
+    }
+
     function testTheDevFixturesAnswerTheThreeReads()
     {
         $client = new Client(self::HOST, new FixtureTransport(Plugin::instance()->fixturesPath()), true);
@@ -239,7 +268,7 @@ class ResultClientTest extends TestCase
 
     function testTheAlternativeFixturesAreValidJson()
     {
-        foreach (['modelo-planilha.com-planilha.json', 'estrutura.acao-9.json'] as $file) {
+        foreach (['modelo-planilha.com-planilha.json', 'modelo-planilha.acao-14.json', 'estrutura.versao-541.json', 'estrutura.acao-5.json', 'estrutura.acao-9.json', 'estrutura.acao-14.json'] as $file) {
             $this->assertIsArray(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $file), true), $file);
         }
     }

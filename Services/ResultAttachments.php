@@ -2,7 +2,6 @@
 
 namespace ConectaEnte\Services;
 
-use ConectaEnte\Metadata\CultBrMetadata;
 use MapasCulturais\App;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\OpportunityFile;
@@ -24,7 +23,7 @@ final class ResultAttachments
     public function attach(Opportunity $opportunity, ResultForm $form, int $questionId, array $upload): ?string
     {
         $question = $form->question($questionId);
-        $current = $this->entries($opportunity, $questionId);
+        $current = $this->entries($opportunity, $form, $questionId);
         $error = $this->uploadError($form, $question, $upload, $current);
 
         if ($error) {
@@ -44,13 +43,21 @@ final class ResultAttachments
     /** Tira o arquivo da questão e o apaga. */
     public function detach(Opportunity $opportunity, ResultForm $form, int $questionId, int $fileId): void
     {
-        $kept = array_values(array_filter($this->entries($opportunity, $questionId), fn($entry) => (int) $entry['fileId'] !== $fileId));
+        $kept = array_values(array_filter($this->entries($opportunity, $form, $questionId), fn($entry) => (int) $entry['fileId'] !== $fileId));
         $this->store($opportunity, $form, $questionId, $kept);
 
-        $file = App::i()->repo(OpportunityFile::class)->find($fileId);
+        $this->discard($opportunity, [['fileId' => $fileId]]);
+    }
 
-        if ($file && $file->owner?->id === $opportunity->id && $file->group === self::FILE_GROUP) {
-            $file->delete(true);
+    /** Apaga os arquivos do resultado deste edital, e nenhum outro. */
+    public function discard(Opportunity $opportunity, array $entries): void
+    {
+        foreach ($entries as $entry) {
+            $file = App::i()->repo(OpportunityFile::class)->find((int) $entry['fileId']);
+
+            if ($file && $file->owner?->id === $opportunity->id && $file->group === self::FILE_GROUP) {
+                $file->delete(true);
+            }
         }
     }
 
@@ -59,12 +66,12 @@ final class ResultAttachments
      *
      * @return array<int, list<array{fileId: int, name: string, path: string, mime: string}>>
      */
-    public function files(Opportunity $opportunity): array
+    public function files(Opportunity $opportunity, ResultForm $form): array
     {
         $files = [];
 
-        foreach ($this->answers->saved($opportunity)['answers'] as $questionId => $entries) {
-            foreach ($this->isEntryList($entries) ? $entries : [] as $entry) {
+        foreach ($this->answers->current($opportunity, $form) as $questionId => $entries) {
+            foreach (self::isEntryList($entries) ? $entries : [] as $entry) {
                 $file = App::i()->repo(OpportunityFile::class)->find((int) $entry['fileId']);
 
                 if ($file && $file->owner?->id === $opportunity->id) {
@@ -107,25 +114,24 @@ final class ResultAttachments
         };
     }
 
-    private function entries(Opportunity $opportunity, int $questionId): array
+    private function entries(Opportunity $opportunity, ResultForm $form, int $questionId): array
     {
-        $entries = $this->answers->saved($opportunity)['answers'][$questionId] ?? [];
+        $entries = $this->answers->current($opportunity, $form)[$questionId] ?? [];
 
-        return $this->isEntryList($entries) ? $entries : [];
+        return self::isEntryList($entries) ? $entries : [];
     }
 
-    private function isEntryList(mixed $entries): bool
+    public static function isEntryList(mixed $entries): bool
     {
         return is_array($entries) && $entries && array_is_list($entries) && isset($entries[0]['fileId']);
     }
 
     private function store(Opportunity $opportunity, ResultForm $form, int $questionId, array $entries): void
     {
-        $saved = $this->answers->saved($opportunity);
-        $saved['answers'][$questionId] = $entries ?: null;
+        $lost = $this->answers->lostFiles($opportunity, $form);
+        $answers = [$questionId => $entries ?: null] + $this->answers->current($opportunity, $form);
 
-        // a atribuição passa pelo serializador do tipo json; setMetadata gravaria o array cru
-        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => $form->versionId(), 'answers' => array_filter($saved['answers'], fn($value) => $value !== null)];
-        $opportunity->saveMetadata();
+        $this->answers->store($opportunity, $form, array_filter($answers, fn($value) => $value !== null));
+        $this->discard($opportunity, $lost);
     }
 }

@@ -17,7 +17,7 @@ final class ResultForm
     const SINGLE_ROW_CATEGORY_TAG = 'dados_por_categoria_resultado_1_1';
     const COMMITTEE_TAG = 'comissao_avaliadora';
     const SPREADSHEET_TAG = 'planilha_de_resultados_conforme_padrao_de_dados';
-    const SPREADSHEET_UPLOAD_PREFIX = 'upload_planilha_csv';
+    const SPREADSHEET_NAME = 'Planilha de resultados';
     // as duas tags de anexo que o contrato dispensa
     const DISPENSED_ATTACHMENT_TAGS = [self::SPREADSHEET_TAG, 'planilha_pdf_de_comissao_avaliadora'];
 
@@ -54,9 +54,11 @@ final class ResultForm
     /** A questão de anexo que o CultBR preenche com as linhas da planilha. */
     public function isFilledByLines(array $question): bool
     {
-        $tag = (string) ($question['tag'] ?? '');
-
-        return $this->hasSpreadsheet && ($tag === self::SPREADSHEET_TAG || str_starts_with($tag, self::SPREADSHEET_UPLOAD_PREFIX));
+        // o comprovante da comissão também tem `planilha` na tag: só o nome os separa
+        return $this->hasSpreadsheet
+            && in_array($question['tipo_questao'] ?? null, ResultValidator::ATTACHMENT_TYPES, true)
+            && str_contains((string) ($question['tag'] ?? ''), 'planilha')
+            && mb_stripos((string) ($question['nome'] ?? ''), self::SPREADSHEET_NAME) === 0;
     }
 
     /** Anexo que a estrutura marca como obrigatório e a API não cobra. */
@@ -91,20 +93,30 @@ final class ResultForm
         return $this->idsWhere(fn($question) => str_contains((string) ($question['tag'] ?? ''), self::COMMITTEE_TAG) && in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true));
     }
 
+    /** @return array<int, ResultTable> as questões de tabela */
+    public function tables(): array
+    {
+        return array_map(fn($question) => new ResultTable($question), array_filter($this->questions, fn($question) => in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true)));
+    }
+
     /** @return int[] */
     public function unavailableAttachmentIds(): array
     {
         return $this->idsWhere($this->isAttachmentUnavailable(...));
     }
 
-    /** Calculada pelo Mapas e só leitura: inscritos, contemplados e as tabelas de categorias. */
+    /** Calculada pelo Mapas e só leitura: inscritos e contemplados. */
     public function isAutomatic(array $question): bool
     {
         $tag = (string) ($question['tag'] ?? '');
 
-        return str_starts_with($tag, self::ENROLLED_PREFIX)
-            || $this->startsWithAny($tag, self::AWARDED_PREFIXES)
-            || $this->startsWithAny($tag, self::CATEGORY_PREFIXES);
+        return str_starts_with($tag, self::ENROLLED_PREFIX) || $this->startsWithAny($tag, self::AWARDED_PREFIXES);
+    }
+
+    /** A tabela de contemplados por categoria, que o Mapas sugere pelas faixas do edital. */
+    public function isCategoryTable(array $question): bool
+    {
+        return in_array($question['tipo_questao'] ?? null, ResultValidator::TABLE_TYPES, true) && $this->hasAnyTag($question, self::CATEGORY_PREFIXES);
     }
 
     /** Calculada pelo Mapas como sugestão, e editável. */

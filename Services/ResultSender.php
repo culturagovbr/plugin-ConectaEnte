@@ -28,6 +28,8 @@ final class ResultSender
     const STATUS_UNCERTAIN = 'uncertain';
     const MAX_STORED_ERRORS = 200;
     const DOCUMENT_KEYS = ['cpf', 'cnpj', 'documento', 'numero_documento'];
+    // CPF e CNPJ, com ou sem pontuação; o CNPJ pode trazer letras
+    const DOCUMENT_SHAPES = ['/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/', '/\b[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}\/?[0-9A-Z]{4}-?\d{2}\b/'];
     const LATE_ARRIVAL_SECONDS = 300;
 
     public function __construct(private Plugin $plugin)
@@ -177,6 +179,8 @@ final class ResultSender
                 $value[$key] = $this->withoutDocuments($item);
             } elseif (in_array($key, self::DOCUMENT_KEYS, true) && $item !== null && $item !== '') {
                 $value[$key] = '***';
+            } elseif (is_string($item)) {
+                $value[$key] = preg_replace(self::DOCUMENT_SHAPES, '***', $item);
             }
         }
 
@@ -214,6 +218,7 @@ final class ResultSender
         $opportunity->{CultBrMetadata::RESULT_ID} = $resultId === null ? null : (string) $resultId;
         $opportunity->{CultBrMetadata::RESULT_TYPE} = (string) $type;
         $opportunity->{CultBrMetadata::RESULT_SENT_HASH} = ['hash' => $hash, 'parEditalId' => (int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID)];
+        $this->plugin->resultAnswers()->dismissNotCarried($opportunity);
         $this->recordStatus($opportunity, self::STATUS_SUCCESS, null);
     }
 
@@ -222,7 +227,7 @@ final class ResultSender
     {
         $errors = $result->errors ?? ApiErrors::fromBody([]);
         $rows = array_map(
-            fn($row) => array_diff_key($row, ['valor_recebido' => true, 'indice' => true]) + ['registrationId' => $lineRegistrationIds[$row['indice'] ?? -1] ?? null],
+            fn($row) => array_diff_key(ApiErrors::withoutReceivedValue($row), ['indice' => true]) + ['registrationId' => $lineRegistrationIds[$row['indice'] ?? -1] ?? null],
             array_slice($errors->rows, 0, self::MAX_STORED_ERRORS),
         );
 
@@ -233,6 +238,8 @@ final class ResultSender
             'totalRows' => $errors->totalRows ?? count($errors->rows),
             'detail' => $errors->detail,
         ];
+        $this->plugin->resultService()->forgetStructure($opportunity);
+        $this->plugin->resultSpreadsheet()->forgetModel($opportunity);
         $this->recordStatus($opportunity, self::STATUS_REJECTED, $result->message);
     }
 

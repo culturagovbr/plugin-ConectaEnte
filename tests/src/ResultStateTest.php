@@ -8,6 +8,7 @@ use ConectaEnte\Plugin;
 use ConectaEnte\Services\ResultState;
 use MapasCulturais\Entities\Opportunity;
 use MapasCulturais\Entities\Subsite;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\ServerRequestInterface;
 use Tests\Abstract\TestCase;
 use Tests\ConectaEnte\Doubles\FakeTransport;
@@ -186,12 +187,14 @@ class ResultStateTest extends TestCase
         $this->assertSame(ResultState::COMPLETE, json_decode((string) $this->app->response->getBody(), true)['state']);
     }
 
-    function testTheRouteRefusesWhoDoesNotControlTheEdital()
+    #[TestWith(['result'])]
+    #[TestWith(['resultSendState'])]
+    function testTheRouteRefusesWhoDoesNotControlTheEdital(string $action)
     {
         $opportunity = $this->readyOpportunity();
         $this->login($this->userDirector->createUser());
 
-        $this->assertSame(403, $this->send($this->resultRoute($opportunity->id)));
+        $this->assertSame(403, $this->send($this->resultRoute($opportunity->id, $action)));
     }
 
     function testTheRouteAsksTheGuestToLogIn()
@@ -199,7 +202,9 @@ class ResultStateTest extends TestCase
         $this->assertStatus401($this->requestFactory->GET('conectaente', 'result', [1]));
     }
 
-    function testTheRouteDoesNotAnswerFromAnotherSubsite()
+    #[TestWith(['result'])]
+    #[TestWith(['resultSendState'])]
+    function testTheRouteDoesNotAnswerFromAnotherSubsite(string $action)
     {
         $this->login($this->userDirector->createUser(['saasSuperAdmin']));
         $this->app->setCurrentSubsiteId($this->createSubsite('edital.exemplo')->id);
@@ -208,7 +213,7 @@ class ResultStateTest extends TestCase
         $this->login($this->userDirector->createUser(['saasSuperAdmin']));
         $this->app->setCurrentSubsiteId($this->createSubsite('outra.exemplo')->id);
 
-        $this->assertSame(404, $this->send($this->resultRoute($opportunity->id)));
+        $this->assertSame(404, $this->send($this->resultRoute($opportunity->id, $action)));
     }
 
     private function readyOpportunity(int $status = Opportunity::STATUS_ENABLED, bool $finalPhasePublished = true): Opportunity
@@ -239,9 +244,9 @@ class ResultStateTest extends TestCase
         return Plugin::instance()->resultService()->stateOf($this->reloaded($opportunity));
     }
 
-    private function resultRoute(int $opportunityId): ServerRequestInterface
+    private function resultRoute(int $opportunityId, string $action = 'result'): ServerRequestInterface
     {
-        return $this->requestFactory->GET('conectaente', 'result', [$opportunityId], ajax: true);
+        return $this->requestFactory->GET('conectaente', $action, [$opportunityId], ajax: true);
     }
 
     private function createSubsite(string $url): Subsite

@@ -15,6 +15,7 @@ use ConectaEnte\Services\ResultState;
 use ConectaEnte\Services\SendOutcome;
 use MapasCulturais\Entities\Job;
 use MapasCulturais\Entities\Opportunity;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Abstract\TestCase;
 use Tests\ConectaEnte\Doubles\FakeTransport;
 use Tests\ConectaEnte\Doubles\RoutedTransport;
@@ -35,6 +36,7 @@ class ResultSendTest extends TestCase
 
     const STRUCTURE = ['id_formulario' => 109, 'id_formulario_versao' => 541, 'versao' => 12, 'secoes' => []];
     const NO_SPREADSHEET = ['possui_planilha' => false, 'campos' => []];
+    const SPREADSHEET = ['possui_planilha' => true, 'campos' => [['coluna' => 'observacao', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]];
     const NOT_FOUND = ['detail' => 'Resultado publicado não encontrado'];
 
     private ?RoutedTransport $transport = null;
@@ -78,6 +80,102 @@ class ResultSendTest extends TestCase
         $this->assertFalse($request['queued']);
         $this->assertNotEmpty($request['missing']);
         $this->assertNoResultJob();
+    }
+
+    function testAnUnknownRuleHoldsTheSendUntilThePluginIsUpdated()
+    {
+        $rule = fn(string $operator) => ['tipo' => 'visibilidade', 'quando' => ['fonteIdQuestaoEtapa' => 1, 'operador' => $operator, 'valor' => 'a'], 'efeito' => ['mostrar' => true]];
+        $question = fn(int $id, array $rules = []) => ['id_questao_etapa' => $id, 'tipo_questao' => 'texto', 'config' => ['regras' => ['itens' => $rules]]];
+        $questions = [$question(1), $question(2, [$rule('gt')]), $question(3, [$rule('eq'), $rule('gt')])];
+        $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => $questions]]]]] + self::STRUCTURE);
+
+        $state = $this->resultService()->stateOf($opportunity);
+        $request = $this->resultService()->requestSend($opportunity);
+
+        $this->assertSame(ResultState::PENDING, $state->state);
+        $this->assertSame([2], array_keys((array) $state->form['unrecognized']), 'A regra conhecida ainda esconde a terceira.');
+        $this->assertFalse($request['queued']);
+        $this->assertStringContainsString('Atualize o plugin', $request['message']);
+        $this->assertNoResultJob();
+    }
+
+    function testTheSendStateFollowsTheSendAndItsDeadline()
+    {
+        $opportunity = $this->readyEdital();
+        $this->login($opportunity->owner->user);
+        $this->assertFalse($this->sendingByTheRoute($opportunity));
+
+        $log = Plugin::instance()->sendLogger()->openResultSend($this->reloaded($opportunity));
+        $this->assertTrue($this->sendingByTheRoute($opportunity));
+
+        $this->backdate($log, 'create_timestamp');
+        $this->assertFalse($this->sendingByTheRoute($opportunity));
+    }
+
+    function testAnEditalWithSpreadsheetAndNoAwardedAsksBeforeSending()
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+
+        $request = $this->resultService()->requestSend($opportunity);
+
+        $this->assertFalse($request['queued']);
+        $this->assertSame('emptySpreadsheet', $request['confirmation']);
+        $this->assertNoResultJob();
+        $this->assertNull($this->app->repo(Log::class)->findOneBy(['opportunityId' => $opportunity->id]), 'A pergunta não abre envio.');
+
+        $this->assertTrue($this->resultService()->requestSend($this->reloaded($opportunity), null, true)['queued']);
+    }
+
+    function testAnEditalWithAwardedDoesNotAsk()
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+        $registration = $this->registrationDirector->createSentRegistrations($opportunity->lastPhase, 1, proponent_type: 'Pessoa Física')[0];
+        $registration->status = \MapasCulturais\Entities\Registration::STATUS_APPROVED;
+        $registration->save(true);
+
+        $request = $this->resultService()->requestSend($this->reloaded($opportunity));
+
+        $this->assertArrayNotHasKey('confirmation', $request);
+        $this->assertTrue($request['queued']);
+    }
+
+    function testThePendingFormIsRefusedBeforeAskingAboutTheAwarded()
+    {
+        $structure = json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true);
+
+        $request = $this->resultService()->requestSend($this->readyEdital(structure: $structure, spreadsheet: self::SPREADSHEET));
+
+        $this->assertArrayNotHasKey('confirmation', $request);
+        $this->assertNotEmpty($request['missing']);
+    }
+
+    #[TestWith([[], 400])]
+    #[TestWith([['confirmedEmpty' => true], 200])]
+    function testTheRouteTakesTheConfirmation(array $body, int $status)
+    {
+        $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
+        $this->login($opportunity->owner->user);
+
+        $this->assertSame($status, $this->send($this->requestFactory->POST('conectaente', 'resultSend', [$opportunity->id], $body, ajax: true)));
+    }
+
+    function testAnAnswerThatNoLongerFitsIsNotQueued()
+    {
+        $request = $this->resultService()->requestSend($this->editalWithUnfitAnswer());
+
+        $this->assertFalse($request['queued']);
+        $this->assertNoResultJob();
+    }
+
+    function testAnAnswerThatStoppedFittingAfterTheClickIsNotSent()
+    {
+        $opportunity = $this->editalWithUnfitAnswer();
+
+        $log = $this->runSend($opportunity);
+
+        $this->assertSame([], $this->transport->posts);
+        $this->assertSame(ResultSender::STATUS_ERROR, $this->reloaded($opportunity)->getMetadata(CultBrMetadata::RESULT_SEND_STATUS));
+        $this->assertNotNull($this->reloadedLog($log)->outcome);
     }
 
     function testASendFromAPageWithOldAnswersIsRefused()
@@ -236,7 +334,7 @@ class ResultSendTest extends TestCase
         $structure = json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true);
         $opportunity = $this->readyEdital(structure: $structure);
 
-        $this->assertContains(13930, $this->resultService()->stateOf($opportunity)->form['dispensed'], 'A planilha de TEC vem em linhas e não leva a marca de obrigatória.');
+        $this->assertContains(19159, $this->resultService()->stateOf($opportunity)->form['dispensed'], 'A planilha de TEC vem em linhas e não leva a marca de obrigatória.');
     }
 
     function testWithTheSpreadsheetTheEditalCompletesWithoutItsFile()
@@ -281,6 +379,18 @@ class ResultSendTest extends TestCase
         $this->login($this->userDirector->createUser());
 
         $this->assertSame(403, $this->send($this->requestFactory->POST('conectaente', 'resultSend', [$opportunity->id], [], ajax: true)));
+    }
+
+    function testTheAcceptedResultClosesTheNoticeOfTheAnswersLeftBehind()
+    {
+        $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
+        $lost = ['notCarried' => [['name' => 'Questão', 'reason' => 'A questão saiu do formulário.']]];
+        $opportunity->{CultBrMetadata::RESULT_FORM} = $lost + Plugin::instance()->resultAnswers()->saved($opportunity);
+        $opportunity->saveMetadata();
+
+        $this->runSend($this->reloaded($opportunity));
+
+        $this->assertSame([], Plugin::instance()->resultAnswers()->saved($this->reloaded($opportunity))['notCarried']);
     }
 
     function testWithoutAPublishedResultTheSendIsTheFinal()
@@ -463,7 +573,7 @@ class ResultSendTest extends TestCase
         $this->transport = $this->routes([RoutedTransport::json(404, self::NOT_FOUND)], RoutedTransport::json(422, [
             'message' => 'Há linhas inválidas. Nenhuma linha foi salva.',
             'total_inconsistencias' => 1,
-            'inconsistencias' => [['linha' => 2, 'indice' => 0, 'coluna' => 'cpf', 'regra' => 'cpf_valido', 'valor_recebido' => '52998224725']],
+            'inconsistencias' => [['linha' => 2, 'indice' => 0, 'coluna' => 'cpf', 'regra' => 'cpf_valido', 'descricao' => "Valor fora da lista: 'Povos indígenas'.", 'valor_recebido' => 'Povos indígenas']],
         ]));
 
         $this->runSend($opportunity);
@@ -473,8 +583,30 @@ class ResultSendTest extends TestCase
         $this->assertSame(ResultSender::STATUS_REJECTED, $reloaded->getMetadata(CultBrMetadata::RESULT_SEND_STATUS));
         $this->assertSame('cpf', $errors['rows'][0]['coluna']);
         $this->assertArrayNotHasKey('valor_recebido', $errors['rows'][0], 'Pode ser o CPF de um contemplado.');
+        $this->assertSame("Valor fora da lista: '…'.", $errors['rows'][0]['descricao']);
         $this->assertArrayNotHasKey('indice', $errors['rows'][0]);
         $this->assertSame(1, $errors['totalRows']);
+    }
+
+    #[TestWith([422, ['message' => 'Erro.', 'errors' => []], true])]
+    #[TestWith([400, ['detail' => 'Recusado.'], true])]
+    #[TestWith([201, ['id_par_edital_resultado' => 777], false])]
+    #[TestWith([500, [], false])]
+    function testOnlyTheRefusalMakesTheNextReadGoToTheCultBr(int $status, array $reply, bool $isRead)
+    {
+        $opportunity = $this->readyEdital();
+        $this->transport = $this->routes([RoutedTransport::json(404, self::NOT_FOUND)], RoutedTransport::json($status, $reply));
+        $this->runSend($opportunity);
+
+        Plugin::instance()->transport = new RoutedTransport([
+            'GET /formularios/estrutura' => [RoutedTransport::json(200, ['id_formulario_versao' => 542] + self::STRUCTURE)],
+            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, ['motivo' => 'Modelo novo'] + self::NO_SPREADSHEET)],
+            'GET /resultado/publicado' => [RoutedTransport::json(404, self::NOT_FOUND)],
+        ]);
+        $opportunity = $this->reloaded($opportunity);
+
+        $this->assertSame($isRead, ($this->resultService()->stateOf($opportunity)->structure['id_formulario_versao'] ?? null) === 542);
+        $this->assertSame($isRead, isset(Plugin::instance()->resultSpreadsheet()->model($opportunity)->body['motivo']));
     }
 
     function testAnUnauthorizedSendIsRejectedWithTheReason()
@@ -515,7 +647,7 @@ class ResultSendTest extends TestCase
     {
         $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
         $this->app->hook('conectaente.resultPayload', function ($opportunity, &$payload) {
-            $payload['respostas'][] = ['id_par_questao' => 13933, 'resposta' => ['resposta' => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25']]]];
+            $payload['respostas'][] = ['id_par_questao' => 19162, 'resposta' => ['resposta' => [['nome' => 'Fulana de Tal Teste', 'cpf' => '529.982.247-25']]]];
         });
 
         try {
@@ -551,7 +683,39 @@ class ResultSendTest extends TestCase
 
     static function contractorDocumentColumns(): array
     {
-        return [['numero_documento'], ['documento']];
+        return [['numero_documento'], ['documento'], ['cpf_integrante'], ['coluna_qualquer']];
+    }
+
+    /** @dataProvider recordedCells */
+    function testOnlyWhatIsADocumentIsMaskedInTheHistory(string $column, mixed $sent, mixed $recorded)
+    {
+        $opportunity = $this->readyEdital(publishedReplies: [RoutedTransport::json(404, self::NOT_FOUND)]);
+        $this->app->hook('conectaente.resultPayload', function ($opportunity, &$payload) use ($column, $sent) {
+            $payload['respostas'][] = ['id_par_questao' => 14001, 'resposta' => ['resposta' => [[$column => $sent]]]];
+        });
+
+        try {
+            $log = $this->runSend($opportunity);
+        } finally {
+            $this->app->clearHooks('conectaente.resultPayload');
+        }
+
+        $attempt = $this->app->repo(\ConectaEnte\Entities\LogAttempt::class)->findOneBy(['log' => $log->id], ['id' => 'DESC']);
+        $this->assertSame($recorded, json_decode((string) $attempt->requestPayload, true)['respostas'][0]['resposta']['resposta'][0][$column]);
+    }
+
+    static function recordedCells(): array
+    {
+        return [
+            'CPF sem pontuação' => ['cpf_integrante', '52998224725', '***'],
+            'CNPJ' => ['identificacao', '11.222.333/0001-81', '***'],
+            'CNPJ com letras, sem pontuação' => ['identificacao', '12ABC34501DE35', '***'],
+            'CPF no meio do texto' => ['observacao', 'Fulana, 529.982.247-25', 'Fulana, ***'],
+            'documento fora de forma na coluna própria' => ['cpf', '111', '***'],
+            'texto' => ['observacao', 'Decreto nº 11.740/2023', 'Decreto nº 11.740/2023'],
+            'data' => ['inicio', '2026-12-15', '2026-12-15'],
+            'número' => ['quantidade', 15000, 15000],
+        ];
     }
 
     function testInDevModeTheSendIsSimulatedWithoutKeepingTheHash()
@@ -632,6 +796,19 @@ class ResultSendTest extends TestCase
         $this->assertArrayNotHasKey('edited', $errors['rows'][1], 'A coluna que não mudou segue marcada.');
     }
 
+    function testChangingTheNameOfATypeSettlesOnlyTheRefusalsOfTheName()
+    {
+        $opportunity = $this->refusedEdital(['rows' => [['registrationId' => 31, 'coluna' => 'nome_contemplado', 'linha' => 2], ['registrationId' => 32, 'coluna' => 'cpf', 'linha' => 3]]]);
+        $this->app->mscache->save('conectaente:result-spreadsheet:' . $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID), ['possui_planilha' => true, 'campos' => [['coluna' => 'nome_contemplado', 'tipo' => 'texto'], ['coluna' => 'cpf', 'tipo' => 'cpf']]], 60);
+        $field = $this->registrationFieldBuilder->reset($opportunity, 'text', uniqid('campo-'))->fillRequiredProperties()->save()->getInstance();
+
+        $this->assertSame([], $this->resultService()->saveMapping($this->reloaded($opportunity), ['names' => ['MEI' => $field->id]]));
+
+        $errors = json_decode(json_encode($this->reloaded($opportunity)->{CultBrMetadata::RESULT_SEND_ERRORS}), true);
+        $this->assertTrue($errors['rows'][0]['edited']);
+        $this->assertArrayNotHasKey('edited', $errors['rows'][1]);
+    }
+
     function testTheRefusedRowIsNamedByTheNumberOfTheRegistration()
     {
         $opportunity = $this->refusedEdital([]);
@@ -673,6 +850,16 @@ class ResultSendTest extends TestCase
         $this->assertStringNotContainsString('Nada foi enviado', (string) ($this->resultService()->lastSend($this->reloaded($opportunity))['outcome']['message'] ?? ''));
     }
 
+    private function editalWithUnfitAnswer(): Opportunity
+    {
+        $question = ['id_questao_etapa' => 5, 'tipo_questao' => 'texto', 'requerida' => false, 'config' => ['limiteCaracteres' => 3]];
+        $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE);
+        $opportunity->{CultBrMetadata::RESULT_FORM} = ['versionId' => 541, 'answers' => [5 => 'quatro']];
+        $opportunity->saveMetadata();
+
+        return $this->reloaded($opportunity);
+    }
+
     private function refusedEdital(array $errors): Opportunity
     {
         $text = fn(int $id) => ['id_questao_etapa' => $id, 'tipo_questao' => 'texto', 'requerida' => false];
@@ -684,7 +871,7 @@ class ResultSendTest extends TestCase
         return $this->reloaded($opportunity);
     }
 
-    private function readyEdital(int $status = Opportunity::STATUS_ENABLED, ?array $structure = null, array $publishedReplies = []): Opportunity
+    private function readyEdital(int $status = Opportunity::STATUS_ENABLED, ?array $structure = null, array $publishedReplies = [], array $spreadsheet = self::NO_SPREADSHEET): Opportunity
     {
         $opportunity = $this->sealedOpportunity($status);
         $document = $this->resolveFederativeEntity($opportunity)->document;
@@ -699,14 +886,14 @@ class ResultSendTest extends TestCase
         $lastPhase->save(true);
 
         Plugin::instance()->mode = Plugin::MODE_LIVE;
-        $this->transport = $this->routes($publishedReplies ?: [RoutedTransport::json(404, self::NOT_FOUND)], structure: $structure);
+        $this->transport = $this->routes($publishedReplies ?: [RoutedTransport::json(404, self::NOT_FOUND)], structure: $structure, spreadsheet: $spreadsheet);
 
         return $this->reloaded($opportunity);
     }
 
     private function editalWithSpreadsheetQuestion(bool $hasSpreadsheet): Opportunity
     {
-        $question = ['id_questao_etapa' => 14170, 'tipo_questao' => 'anexo', 'tag' => 'upload_planilha_csv_1_5', 'requerida' => true, 'config' => ['formatos' => ['.csv']]];
+        $question = ['id_questao_etapa' => 14170, 'tipo_questao' => 'anexo', 'nome' => 'Planilha de resultados', 'tag' => 'upload_planilha_csv_1_5', 'requerida' => true, 'config' => ['formatos' => ['.csv']]];
         $opportunity = $this->readyEdital(structure: ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE);
         Plugin::instance()->transport = new RoutedTransport([
             'GET /formularios/estrutura' => [RoutedTransport::json(200, ['secoes' => [['etapas' => [['questoes' => [$question]]]]]] + self::STRUCTURE)],
@@ -717,17 +904,24 @@ class ResultSendTest extends TestCase
         return $opportunity;
     }
 
-    private function routes(array $publishedReplies, ?Response $postReply = null, ?array $structure = null): RoutedTransport
+    private function routes(array $publishedReplies, ?Response $postReply = null, ?array $structure = null, array $spreadsheet = self::NO_SPREADSHEET): RoutedTransport
     {
         $transport = new RoutedTransport([
             'GET /formularios/estrutura' => [RoutedTransport::json(200, $structure ?? self::STRUCTURE)],
-            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, self::NO_SPREADSHEET)],
+            'GET /resultado/modelo-planilha' => [RoutedTransport::json(200, $spreadsheet)],
             'GET /resultado/publicado' => $publishedReplies,
             'POST /resultado' => [$postReply ?? RoutedTransport::json(201, ['id_par_edital_resultado' => 777])],
         ]);
         Plugin::instance()->transport = $transport;
 
         return $transport;
+    }
+
+    private function sendingByTheRoute(Opportunity $opportunity): bool
+    {
+        $this->assertSame(200, $this->send($this->requestFactory->GET('conectaente', 'resultSendState', [$opportunity->id], ajax: true)));
+
+        return json_decode((string) $this->app->response->getBody(), true)['sending'];
     }
 
     private function runSend(Opportunity $opportunity): Log

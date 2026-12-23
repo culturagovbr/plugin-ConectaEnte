@@ -17,6 +17,7 @@ $this->import('
     mc-currency-input
     mc-icon
     mc-loading
+    mc-modal
     mc-tab
 ');
 ?>
@@ -38,6 +39,15 @@ $this->import('
 
             <template v-if="!loading && isOpen">
                 <mc-alert v-if="result.stale" type="warning"><?php i::_e('O formulário do CultBR mudou desde a última gravação. Confira as respostas: as questões novas estão em branco.') ?></mc-alert>
+                <mc-alert v-if="result.notCarried?.length" type="warning">
+                    <template v-if="notCarried.length">
+                        <?php i::_e('Estas respostas não couberam na versão atual do formulário:') ?>
+                        <ul>
+                            <li v-for="(answer, index) in notCarried" :key="index">{{ answer.name }}: {{ answer.reason }}</li>
+                        </ul>
+                    </template>
+                    <p v-if="unidentifiedCount">{{ text('respostas_sem_questao', { total: unidentifiedCount }) }}</p>
+                </mc-alert>
 
                 <mc-card v-for="step in steps" :key="step.id_etapa">
                     <template #title>
@@ -54,6 +64,10 @@ $this->import('
                                         <small v-else-if="!isEditable(question)" class="field__description"><?php i::_e('somente leitura') ?></small>
                                     </label>
                                     <small v-if="question.descricao" class="field__description">{{ question.descricao }}</small>
+
+                                    <mc-alert v-if="result.unrecognized?.[question.id_questao_etapa]" type="danger" small>
+                                        <?php i::_e('Esta versão do plugin não reconhece tudo nesta questão, e o envio fica bloqueado até a atualização do plugin:') ?> {{ result.unrecognized[question.id_questao_etapa] }}
+                                    </mc-alert>
 
                                     <mc-alert v-if="!isSupported(question)" type="warning" small>
                                         <?php i::_e('Este tipo de questão ainda não é suportado pelo plugin:') ?> {{ question.tipo_questao }}
@@ -130,7 +144,12 @@ $this->import('
                                                 <div v-for="column in columns(question)" :key="column.key" class="field col-6 sm:col-12">
                                                     <label class="field__title" :for="cellId(question, row, index, column)">{{ column.label }}</label>
                                                     <div class="field__input">
-                                                        <select v-if="column.options" :id="cellId(question, row, index, column)" v-model="row[column.key]" :disabled="column.readOnly">
+                                                        <input v-if="column.operands" :id="cellId(question, row, index, column)" type="text" :value="cellText(column, row)" disabled>
+                                                        <div v-else-if="column.isMultiple" class="field__group" role="group" :aria-label="column.label">
+                                                            <label v-for="option in column.options" :key="option" class="input__label input__checkboxLabel"><input type="checkbox" :checked="cellOptions(row, column).includes(option)" :disabled="column.readOnly" @change="toggleCellOption(row, column, option)"> {{ option }}</label>
+                                                        </div>
+                                                        <conectaente--result-date v-else-if="column.kind === 'date'" :input-id="cellId(question, row, index, column)" v-model="row[column.key]"></conectaente--result-date>
+                                                        <select v-else-if="column.options" :id="cellId(question, row, index, column)" v-model="row[column.key]" :disabled="column.readOnly">
                                                             <option value=""><?php i::_e('Selecione') ?></option>
                                                             <option v-for="option in column.options" :key="option" :value="option">{{ option }}</option>
                                                         </select>
@@ -138,17 +157,17 @@ $this->import('
                                                         <input v-else-if="isMaskedCell(row, column)" :id="cellId(question, row, index, column)" type="text" :value="row[column.key]" disabled>
                                                         <input v-else-if="column.mask" v-maska :data-maska="column.mask" :id="cellId(question, row, index, column)" type="text" v-model="row[column.key]" :disabled="column.readOnly" autocomplete="off">
                                                         <input v-else-if="column.kind === 'number'" :id="cellId(question, row, index, column)" type="number" v-model.number="row[column.key]" :disabled="column.readOnly">
+                                                        <textarea v-else-if="column.kind === 'textarea'" :id="cellId(question, row, index, column)" v-model="row[column.key]" :maxlength="column.max || null" :disabled="column.readOnly"></textarea>
                                                         <input v-else :id="cellId(question, row, index, column)" type="text" v-model="row[column.key]" :maxlength="column.max || null" :disabled="column.readOnly" autocomplete="off">
                                                     </div>
                                                 </div>
                                             </div>
-                                            <button type="button" class="button button--text button--sm conectaente-result-row__remove" @click="removeRow(question, index)">
+                                            <button v-if="allowsNewRows(question)" type="button" class="button button--text button--sm conectaente-result-row__remove" @click="removeRow(question, index)">
                                                 <mc-icon name="trash" class="danger__color"></mc-icon>
                                                 <?php i::_e('Remover') ?>
                                             </button>
                                         </div>
-                                        <small v-if="incompleteCommittee(question)" class="field__description" role="status"><?php i::_e('Gravado, mas falta completar:') ?> {{ incompleteCommittee(question) }}</small>
-                                        <button type="button" class="button button--primary-outline button--sm button--icon conectaente-result-question__add" @click="addRow(question)">
+                                        <button v-if="canAddRow(question)" type="button" class="button button--primary-outline button--sm button--icon conectaente-result-question__add" @click="addRow(question)">
                                             <mc-icon name="add"></mc-icon>
                                             {{ question.config?.tabela?.textoBotaoAdicionar || question.config?.buttonLabel || '<?= i::esc_attr__('Adicionar linha') ?>' }}
                                         </button>
@@ -184,6 +203,7 @@ $this->import('
                                         </label>
                                     </template>
 
+                                    <small v-if="unfitReason(question)" class="field__description" role="status"><?php i::_e('Gravado, mas precisa de correção:') ?> {{ unfitReason(question) }}</small>
                                     <small v-if="errorOf(question)" class="field__error" role="alert">{{ errorOf(question) }}</small>
                                 </div>
                             </template>
@@ -208,6 +228,18 @@ $this->import('
                         <mc-alert type="warning" small><?php i::_e('Faltam estas questões obrigatórias:') ?></mc-alert>
                         <ul class="conectaente-result-tab__missing">
                             <li v-for="question in missing" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
+                        </ul>
+                    </template>
+                    <template v-if="unrecognized.length">
+                        <mc-alert type="danger" small><?php i::_e('O plugin precisa ser atualizado para enviar este resultado. Ele não reconhece estas questões:') ?></mc-alert>
+                        <ul class="conectaente-result-tab__missing">
+                            <li v-for="question in unrecognized" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
+                        </ul>
+                    </template>
+                    <template v-if="unfit.length">
+                        <mc-alert type="warning" small><?php i::_e('Estas respostas estão gravadas, mas precisam de correção:') ?></mc-alert>
+                        <ul class="conectaente-result-tab__missing">
+                            <li v-for="question in unfit" :key="question.id_questao_etapa"><a href="#" @click.prevent="goTo(question)">{{ questionLabel(question) }}</a></li>
                         </ul>
                     </template>
                     <template v-if="refused.length">
@@ -240,6 +272,13 @@ $this->import('
                         <button v-if="result.sendButton || isSending" type="button" class="button button--primary button--large conectaente-result-tab__send" :disabled="isSending || isSaving || refused.length > 0 || refusedCells > 0" :aria-busy="isSending" @click="send()">
                             {{ sendLabel }}
                         </button>
+                        <mc-modal ref="emptyConfirmation" title="<?php i::esc_attr_e('Enviar sem contemplados?') ?>">
+                            <p><?php i::_e('Este edital leva planilha de contemplados, e nenhuma inscrição foi aprovada na fase final. O resultado será publicado no CultBR sem contemplados.') ?></p>
+                            <template #actions="modal">
+                                <button type="button" class="button button--text" @click="modal.close()"><?php i::_e('Cancelar') ?></button>
+                                <button type="button" class="button button--primary" @click="sendWithoutAwarded(modal)"><?php i::_e('Enviar sem contemplados') ?></button>
+                            </template>
+                        </mc-modal>
                     </div>
                 </template>
             </mc-card>

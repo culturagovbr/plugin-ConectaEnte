@@ -4,6 +4,7 @@ namespace ConectaEnte\Services;
 
 use ConectaEnte\Entities\Log;
 use ConectaEnte\Entities\LogAttempt;
+use ConectaEnte\Http\ApiErrors;
 use ConectaEnte\Http\HttpExchange;
 use ConectaEnte\Http\SendAcceptance;
 use DateTime;
@@ -374,7 +375,7 @@ class SendLogger
             return $body;
         }
 
-        $decoded['inconsistencias'] = array_map(fn($item) => is_array($item) ? array_diff_key($item, ['valor_recebido' => true]) : $item, $decoded['inconsistencias']);
+        $decoded['inconsistencias'] = array_map(fn($item) => is_array($item) ? ApiErrors::withoutReceivedValue($item) : $item, $decoded['inconsistencias']);
 
         return json_encode($decoded, self::JSON_FLAGS);
     }

@@ -2,6 +2,7 @@
 (() => {
     const AUTOSAVE_DELAY = 1500;
     const SENDING_POLL_INTERVAL = 5000;
+    const RULE_OPERATORS = ['eq', 'includes', 'in'];
     const OPEN_STATES = ['pending', 'complete', 'sent', 'sending', 'uncertain'];
     const COMPLETE_STATES = ['complete', 'sent'];
     const CHOICE_LIST_TYPES = ['múltipla escolha', 'checkbox'];
@@ -9,7 +10,7 @@
     const ATTACHMENT_TYPES = ['anexo', 'múltiplos anexos'];
     const DEFAULT_MAX_FILE_SIZE = 10;
     const REASONS_WITH_TEXT = ['unreachable', 'rejected'];
-    const CELL_MASKS = { cpf: '###.###.###-##', cnpj: '##.###.###/####-##', cep: '#####-###' };
+    const CELL_MASKS = { cpf: '###.###.###-##', cpf_integrante: '###.###.###-##', cnpj: '##.###.###/####-##', cep: '#####-###' };
     const SUPPORTED_TYPES = ['texto', 'textarea', 'número', 'moeda', 'data', 'booleano', 'radio', ...CHOICE_LIST_TYPES, ...TABLE_TYPES, ...ATTACHMENT_TYPES];
 
     // linha de tabela não tem id: a chave acompanha o objeto enquanto ele existe
@@ -18,6 +19,11 @@
 
     function asJson(value) {
         return JSON.stringify(value ?? null);
+    }
+
+    // a sugestão vale onde ainda não há resposta gravada
+    function shownAnswers(result) {
+        return { ...(result?.answers || {}), ...(result?.prefilled || {}) };
     }
 
     function jsonByQuestion(answers) {
@@ -52,7 +58,6 @@
                 answers: {},
                 // json por questão: o que esta tela já gravou e o que o servidor tem
                 saved: {},
-                stored: {},
                 errors: {},
                 loading: true,
                 loadFailed: false,
@@ -90,11 +95,13 @@
                 return Object.keys(this.answers).filter((id) => this.isAnswerable(id) && asJson(this.answers[id]) !== (id in this.saved ? this.saved[id] : asJson(null)));
             },
 
-            // em versão nova do formulário tudo volta ao validador
-            idsToSave() {
-                const outdated = this.result.stale ? Object.keys(this.stored).filter((id) => this.isAnswerable(id)) : [];
+            notCarried() {
+                return (this.result?.notCarried || []).filter((answer) => answer.name);
+            },
 
-                return [...new Set([...outdated, ...this.unsavedIds])];
+            // gravadas antes de o plugin guardar a qual questão pertenciam
+            unidentifiedCount() {
+                return (this.result?.notCarried || []).length - this.notCarried.length;
             },
 
             known() {
@@ -131,8 +138,16 @@
                 return this.result?.lastSend?.outcome?.refusedQuestions || {};
             },
 
+            unfit() {
+                return Object.keys(this.result?.unfit || {}).map((id) => this.questionsById[id]).filter(Boolean);
+            },
+
+            unrecognized() {
+                return Object.keys(this.result?.unrecognized || {}).map((id) => this.questionsById[id]).filter(Boolean);
+            },
+
             missing() {
-                return (this.result?.missing || []).map((id) => this.questionsById[id]).filter(Boolean);
+                return (this.result?.missing || []).map((id) => this.questionsById[id]).filter((question) => question && !this.unfit.includes(question));
             },
         },
 
@@ -143,7 +158,7 @@
                 }
 
                 clearInterval(this.pollTimer);
-                this.pollTimer = state === 'sending' ? setInterval(() => this.refresh(), SENDING_POLL_INTERVAL) : null;
+                this.pollTimer = state === 'sending' ? setInterval(() => this.refreshWhenSent(), SENDING_POLL_INTERVAL) : null;
             },
 
             answers: {
@@ -185,10 +200,9 @@
                     }
 
                     this.result = await response.json();
-                    // a comissão sugerida conta como gravada até mexerem nela
-                    this.answers = JSON.parse(JSON.stringify({ ...(this.result.answers || {}), ...(this.result.committee || {}) }));
+                    // o que já vem preenchido conta como gravado até mexerem
+                    this.answers = JSON.parse(JSON.stringify(shownAnswers(this.result)));
                     this.saved = jsonByQuestion(this.answers);
-                    this.stored = jsonByQuestion(this.result.answers);
                 } catch (error) {
                     this.loadFailed = true;
                 } finally {
@@ -213,7 +227,7 @@
 
             // só o que mudou: o formulário inteiro passaria por cima da edição de outra guia
             async saveEdited() {
-                const edited = JSON.parse(JSON.stringify(Object.fromEntries(this.idsToSave.map((id) => [id, this.answers[id] ?? null]))));
+                const edited = JSON.parse(JSON.stringify(Object.fromEntries(this.unsavedIds.map((id) => [id, this.answers[id] ?? null]))));
 
                 this.saving = true;
                 this.saveFailure = null;
@@ -254,15 +268,15 @@
                 }
 
                 const unsaved = this.unsavedIds;
-                const stored = jsonByQuestion(result.answers);
+                const before = jsonByQuestion(shownAnswers(this.result));
+                const after = jsonByQuestion(shownAnswers(result));
 
-                for (const id of Object.keys({ ...this.stored, ...stored })) {
-                    if (stored[id] !== this.stored[id] && !(id in edited) && !unsaved.includes(id)) {
-                        this.adopt(id, result.answers[id]);
+                for (const id of Object.keys({ ...before, ...after })) {
+                    if (after[id] !== before[id] && !(id in edited) && !unsaved.includes(id)) {
+                        this.adopt(id, shownAnswers(result)[id]);
                     }
                 }
 
-                this.stored = stored;
                 this.result = result;
             },
 
@@ -281,6 +295,14 @@
                 }
             },
 
+            async refreshWhenSent() {
+                const response = await this.api.GET(Utils.createUrl('conectaente', 'resultSendState', [this.entity.id]), {}, { cache: 'no-store' }).catch(() => null);
+
+                if (response?.ok && !(await response.json()).sending) {
+                    await this.refresh();
+                }
+            },
+
             mappingSaved() {
                 this.mappingVersion++;
                 this.refresh();
@@ -292,7 +314,7 @@
                 return isNaN(date) ? value : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
             },
 
-            async send() {
+            async send(confirmedEmpty = false) {
                 this.requestingSend = true;
                 this.sendRefusal = null;
 
@@ -304,8 +326,13 @@
                         return;
                     }
 
-                    const response = await this.api.POST(Utils.createUrl('conectaente', 'resultSend', [this.entity.id]), { revision: this.result.revision });
+                    const response = await this.api.POST(Utils.createUrl('conectaente', 'resultSend', [this.entity.id]), { revision: this.result.revision, confirmedEmpty });
                     const body = await response.json().catch(() => null);
+
+                    if (body?.data?.confirmation) {
+                        this.$refs.emptyConfirmation.open();
+                        return;
+                    }
 
                     if (!response.ok) {
                         this.sendRefusal = body?.data?.message || this.text('erro_envio');
@@ -323,6 +350,11 @@
                 } finally {
                     this.requestingSend = false;
                 }
+            },
+
+            sendWithoutAwarded(modal) {
+                modal.close();
+                this.send(true);
             },
 
             announceOutcome() {
@@ -446,8 +478,12 @@
 
             isVisible(question) {
                 return (question.config?.regras?.itens || [])
-                    .filter((rule) => rule.tipo === 'visibilidade')
+                    .filter((rule) => this.isKnownRule(rule))
                     .every((rule) => this.ruleMatches(rule.quando || {}) === (rule.efeito?.mostrar ?? true));
+            },
+
+            isKnownRule(rule) {
+                return rule.tipo === 'visibilidade' && RULE_OPERATORS.includes(rule.quando?.operador) && !!this.questionsById[rule.quando.fonteIdQuestaoEtapa];
             },
 
             ruleMatches(condition) {
@@ -455,6 +491,10 @@
 
                 if (condition.operador === 'eq') {
                     return choiceId(source) === condition.valor;
+                }
+
+                if (condition.operador === 'in') {
+                    return [].concat(condition.valor).includes(choiceId(source));
                 }
 
                 if (condition.operador === 'includes') {
@@ -488,9 +528,10 @@
 
             toggleChoice(question, item) {
                 const current = this.answers[question.id_questao_etapa] || [];
-                const without = current.filter((choice) => choiceId(choice) !== item.id);
+                const offered = this.items(question).map((candidate) => candidate.id);
+                const without = current.filter((choice) => choiceId(choice) !== item.id && offered.includes(choiceId(choice)));
 
-                if (without.length < current.length) {
+                if (this.isChecked(question, item)) {
                     this.answers[question.id_questao_etapa] = without;
                     return;
                 }
@@ -517,6 +558,9 @@
                     label: column.nome ?? column.label,
                     options: column.opcoes || column.dropdownOptions?.values || null,
                     kind: column.tipo ?? column.type ?? 'text',
+                    isMultiple: column.tipo === 'multipla_escolha',
+                    operands: column.formula?.tipo === 'multiplicacao' ? column.formula.operandos.map((operand) => operand.coluna) : null,
+                    isCurrency: (column.tipo ?? column.type) === 'currency' || !!column.formula?.formatarMonetario,
                     mask: CELL_MASKS[column.id ?? column.key] || null,
                     readOnly: column.somenteLeitura ?? column.readOnly ?? false,
                     max: column.maxCaracteres ?? column.max ?? null,
@@ -524,13 +568,29 @@
             },
 
             cellText(column, row) {
-                const value = row[column.key];
+                const value = column.operands ? this.formulaValue(row, column) : row[column.key];
 
                 if (value === undefined || value === null || value === '') {
                     return '—';
                 }
 
-                return column.kind === 'currency' ? this.formatCurrency(value) : value;
+                return column.isCurrency ? this.formatCurrency(value) : [].concat(value).join(', ');
+            },
+
+            formulaValue(row, column) {
+                const factors = column.operands.map((key) => row[key]);
+
+                return factors.some((factor) => factor === undefined || factor === null || factor === '') ? null : factors.reduce((total, factor) => total * Number(factor), 1);
+            },
+
+            cellOptions(row, column) {
+                return row[column.key] ? [].concat(row[column.key]) : [];
+            },
+
+            toggleCellOption(row, column, option) {
+                const chosen = this.cellOptions(row, column);
+
+                row[column.key] = column.options.filter((item) => (item === option) !== chosen.includes(item));
             },
 
             rowKey(row, index) {
@@ -557,6 +617,18 @@
                 return this.answers[question.id_questao_etapa] || [];
             },
 
+            allowsNewRows(question) {
+                const table = question.config?.tabela;
+
+                return table ? table.permitirNovasLinhas ?? true : (question.config?.actions || ['create']).includes('create');
+            },
+
+            canAddRow(question) {
+                const limit = question.config?.tabela?.maxLinhas ?? question.config?.maxRows ?? Infinity;
+
+                return this.allowsNewRows(question) && this.rows(question).length < limit;
+            },
+
             addRow(question) {
                 const row = Object.fromEntries(this.columns(question).map((column) => [column.key, '']));
                 this.answers[question.id_questao_etapa] = [...this.rows(question), row];
@@ -566,8 +638,8 @@
                 return this.rows(question).some((row) => row.agentId);
             },
 
-            incompleteCommittee(question) {
-                return this.result?.incompleteCommittee?.[question.id_questao_etapa];
+            unfitReason(question) {
+                return this.errors[question.id_questao_etapa] ? null : this.result?.unfit?.[question.id_questao_etapa];
             },
 
             isMaskedCell(row, column) {

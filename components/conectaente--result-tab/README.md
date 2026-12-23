@@ -14,19 +14,21 @@ Com o formulário aberto:
 
 | Questão | Na tela |
 |---|---|
-| calculada pelo Mapas (inscritos, contemplados, categorias) ou `somente_leitura` | só leitura, com a marca "calculado pelo Mapas" ou "somente leitura" |
+| calculada pelo Mapas (inscritos, contemplados) ou `somente_leitura` | só leitura, com a marca "calculado pelo Mapas" ou "somente leitura" |
 | espelho do edital (título e detalhamento do objeto) | o valor que o Mapas tem, que não vai no envio |
 | valor repassado | campo editável, com a sugestão do Mapas e o botão "Usar sugestão" |
 | `texto`, `textarea`, `número`, `moeda`, `data`, `booleano` | o campo do tipo no padrão do `entity-field` (moeda em `mc-currency-input`, data em `<conectaente--result-date>`, CEP com máscara), com os limites declarados |
 | `radio`, `múltipla escolha`, `checkbox` | as opções da lista; a opção com complemento abre o campo de texto, cujo erro só aparece depois de a pessoa sair dele; a exclusiva desmarca as outras |
-| `tabela`, `Tabela Dinâmica` | uma caixa por linha, com um campo por coluna declarada |
-| comissão avaliadora (`tabela` ou `Tabela Dinâmica`) | sem resposta gravada, abre com os avaliadores ativos do edital (`committee`); o CPF do cadastro vem mascarado e só leitura. A sugestão só é gravada depois de alterada. Grava mesmo com célula vazia, e mostra o que falta (`incompleteCommittee`) |
+| `tabela`, `Tabela Dinâmica` | uma caixa por linha, com um campo por coluna declarada: marcação na de múltipla escolha, data na de data, valor calculado e travado na de fórmula. As linhas publicadas no formulário já vêm (`prefilled`), com a célula fixada travada, e os botões de incluir e remover só aparecem onde a tabela aceita linha nova |
+| contemplados por categoria | sem resposta gravada, abre com uma linha por faixa do edital (`prefilled`), editável, e é essa sugestão que vai ao CultBR. Gravada, vale como está, inclusive vazia |
+| resposta de versão anterior do formulário | segue para a questão de mesmo `id_questao` e tipo; o que não segue é listado com o motivo (`notCarried`) até o próximo resultado aceito |
+| comissão avaliadora (`tabela` ou `Tabela Dinâmica`) | sem resposta gravada, abre com os avaliadores ativos do edital (`prefilled`); o CPF do cadastro vem mascarado e só leitura. A sugestão só é gravada depois de alterada. Grava mesmo com célula vazia, e mostra o que falta (`unfit`) |
 | `anexo`, `múltiplos anexos` | envio de arquivo pelo formato e pelo limite declarados; o arquivo fica privado na oportunidade. Com planilha no edital, a questão da planilha diz que vem da grade, e os anexos não cobrados ficam indisponíveis, com o motivo |
 | tipo desconhecido | erro visível, nunca um campo de texto genérico |
 
 As regras de visibilidade (`eq` e `includes`) são avaliadas no navegador a cada resposta, com a mesma lógica do validador do servidor.
 
-**Gravação:** as respostas alteradas vão a `POST conectaente/resultAnswers/{id}` 1,5 s depois da última alteração, uma requisição por vez. O que outra guia gravou entra na tela na resposta, menos o que está em edição. Sair da página com resposta por gravar a grava e pede confirmação ao navegador. Se o CultBR fica fora do ar, o formulário aberto continua na tela, com o aviso de que a alteração não foi gravada. O servidor aplica as respostas válidas e devolve o erro das recusadas, que aparece sob a questão, no aspecto de erro do core. A resposta que o CultBR recusou ganha a mesma marca (`lastSend.outcome.refusedQuestions`), até ser alterada. A lateral mostra as obrigatórias que faltam, com um link para cada uma. Enquanto houver resposta recusada na tela, ela a lista e o envio fica desabilitado. "Formulário completo." some também quando a gravação falha.
+**Gravação:** as respostas alteradas vão a `POST conectaente/resultAnswers/{id}` 1,5 s depois da última alteração, uma requisição por vez. O que outra guia gravou entra na tela na resposta, menos o que está em edição. Sair da página com resposta por gravar a grava e pede confirmação ao navegador. Se o CultBR fica fora do ar, o formulário aberto continua na tela, com o aviso de que a alteração não foi gravada. O servidor aplica as respostas válidas e devolve o erro das recusadas, que aparece sob a questão, no aspecto de erro do core. A resposta que o CultBR recusou ganha a mesma marca (`lastSend.outcome.refusedQuestions`), até ser alterada. A resposta gravada que deixou de caber no formulário aparece com o motivo (`unfit`) e segura o envio até ser corrigida. A lateral mostra as obrigatórias que faltam e as que precisam de correção, com um link para cada uma. Enquanto houver resposta recusada na tela, ela a lista e o envio fica desabilitado. "Formulário completo." some também quando a gravação falha.
 
 **Escolhas** se gravam pelo `id` da opção; a opção com complemento, como `{id, complemento}`.
 

@@ -1,6 +1,8 @@
 // escopo próprio: o componente roda ao lado dos do tema, que declaram nomes no global
 (() => {
     const PAGE_SIZE = 50;
+    // tempo para marcar mais de uma opção antes de gravar
+    const LIST_SAVE_DELAY = 800;
     const REGISTRATION_SLUG = 'conectaente_inscricao';
     const MASKS = { cpf: '###.###.###-##', cnpj: '##.###.###/####-##', cep: '#####-###' };
 
@@ -44,6 +46,7 @@
                 loading: true,
                 loadFailed: false,
                 cellsSaving: 0,
+                listTimers: {},
             };
         },
 
@@ -115,7 +118,38 @@
             rowOf(row) {
                 row.__objectId = `conectaente-result-row:${row.registrationId}`;
 
+                for (const column of this.columns.filter(this.isMultiple)) {
+                    row.cells[column.coluna].value ??= [];
+                }
+
                 return row;
+            },
+
+            isMultiple(column) {
+                return column.tipo === 'lista_multipla';
+            },
+
+            saveList(row, column, refresh) {
+                const key = `${row.registrationId}:${column.coluna}`;
+
+                if (key in this.listTimers) {
+                    clearTimeout(this.listTimers[key]);
+                } else {
+                    this.cellsSaving++;
+                }
+
+                this.listTimers[key] = setTimeout(async () => {
+                    delete this.listTimers[key];
+                    const options = [...row.cells[column.coluna].value];
+                    // a linha é atualizada no lugar: reler a tabela fecharia a lista aberta
+                    const keepRow = () => {
+                        row.cells[column.coluna].source = 'manager';
+                        row.pending = row.pending.filter((pending) => pending !== column.coluna);
+                    };
+
+                    await this.saveCell(row, column, options.length ? options : null, options.length ? keepRow : refresh);
+                    this.cellsSaving--;
+                }, LIST_SAVE_DELAY);
             },
 
             async saveCell(row, column, value, refresh) {

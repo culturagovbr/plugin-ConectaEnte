@@ -19,7 +19,10 @@ use MapasCulturais\i;
 final class ResultSpreadsheet
 {
     const MODEL_CACHE_SECONDS = 300;
+    const MULTIPLE_LIST = 'lista_multipla';
     const DOCUMENT_KINDS = ['cpf', 'cnpj'];
+    const PROPONENT_TYPES_WITH_CNPJ = ['MEI', 'Pessoa Jurídica'];
+    const AWARDED_NAME_COLUMN = 'nome_contemplado';
     // tipos de campo que guardam mais de um valor: nenhum deles cabe numa célula
     const MULTI_VALUE_FIELD_TYPES = ['file', 'persons', 'links', 'section', self::COMPOSITE];
     const COMPOSITE = 'composite';
@@ -32,6 +35,7 @@ final class ResultSpreadsheet
         'cep' => ['cep', 'text', 'addresses'],
         'monetario' => ['currency', 'number', 'text'],
         'lista' => ['select', 'radio', 'text'],
+        self::MULTIPLE_LIST => ['select', 'radio', 'text'],
     ];
 
     public function __construct(private Plugin $plugin)
@@ -42,7 +46,7 @@ final class ResultSpreadsheet
     public function model(Opportunity $opportunity): ApiRead
     {
         $parEditalId = (int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID);
-        $key = "conectaente:result-spreadsheet:{$parEditalId}";
+        $key = $this->modelCacheKey($parEditalId);
         $cached = App::i()->mscache->fetch($key);
 
         if (is_array($cached)) {
@@ -59,10 +63,32 @@ final class ResultSpreadsheet
         return $read;
     }
 
+    /** A próxima leitura busca o modelo no CultBR. */
+    public function forgetModel(Opportunity $opportunity): void
+    {
+        App::i()->mscache->delete($this->modelCacheKey((int) $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID)));
+    }
+
+    private function modelCacheKey(int $parEditalId): string
+    {
+        return "conectaente:result-spreadsheet:{$parEditalId}";
+    }
+
     /** A coluna que, sem campo ligado, vem do tipo de proponente da inscrição. */
     public static function isAgentTypeColumn(array $column): bool
     {
         return str_contains((string) ($column['coluna'] ?? ''), 'tipo_agente');
+    }
+
+    public static function isMultipleListColumn(array $column): bool
+    {
+        return ($column['tipo'] ?? null) === self::MULTIPLE_LIST;
+    }
+
+    /** A coluna do nome, que tem um campo por tipo de proponente. */
+    public static function isAwardedNameColumn(array $column): bool
+    {
+        return ($column['coluna'] ?? null) === self::AWARDED_NAME_COLUMN;
     }
 
     /** Se o edital leva planilha de contemplados no resultado. */
@@ -90,6 +116,7 @@ final class ResultSpreadsheet
             'columns' => $columns,
             'fields' => $fields,
             'proponentTypes' => $this->proponentTypes(),
+            'proponentTypesWithCnpj' => self::PROPONENT_TYPES_WITH_CNPJ,
             'mapping' => $mapping,
             'suggestion' => (object) $this->suggestion($columns, $fields),
             'pendingEquivalences' => (object) $this->pendingEquivalences($opportunity, $columns, $mapping),
@@ -136,6 +163,16 @@ final class ResultSpreadsheet
             }
         }
 
+        foreach ((array) ($input['names'] ?? []) as $type => $fieldId) {
+            $error = $this->nameError($type, $columns[self::AWARDED_NAME_COLUMN] ?? null, $fields[(int) $fieldId] ?? null, $fieldId);
+
+            if ($error) {
+                $errors["names.{$type}"] = $error;
+            } else {
+                $mapping['names'][$type] = $fieldId === null ? null : (int) $fieldId;
+            }
+        }
+
         foreach ((array) ($input['equivalences'] ?? []) as $column => $pairs) {
             foreach ((array) $pairs as $value => $option) {
                 if (in_array($option, (array) ($columns[$column]['opcoes'] ?? []), true)) {
@@ -158,7 +195,7 @@ final class ResultSpreadsheet
         return $errors;
     }
 
-    /** @return array{columns: array, documents: array, equivalences: array, confirmed: bool} */
+    /** @return array{columns: array, documents: array, names: array, equivalences: array, confirmed: bool} */
     public function mapping(Opportunity $opportunity): array
     {
         // só a propriedade passa pelo tipo json, e ele decodifica como objeto
@@ -172,6 +209,7 @@ final class ResultSpreadsheet
         return [
             'columns' => (array) ($stored['columns'] ?? []),
             'documents' => $documents,
+            'names' => array_merge(array_fill_keys($this->proponentTypes(), null), (array) ($stored['names'] ?? [])),
             'equivalences' => (array) ($stored['equivalences'] ?? []),
             'confirmed' => !empty($stored['confirmed']),
         ];
@@ -223,6 +261,21 @@ final class ResultSpreadsheet
         return $texts ? implode(', ', $texts) : null;
     }
 
+    /** @return string[] os itens de uma coluna múltipla, gravados em lista ou em texto com o separador do modelo */
+    public static function listOf(mixed $value, ?string $separator): array
+    {
+        $items = is_string($value) && str_starts_with($value, '[') ? json_decode($value, true) : $value;
+
+        if (!is_array($items)) {
+            $text = is_scalar($value) ? (string) $value : '';
+            $items = $separator ? explode($separator, $text) : [$text];
+        }
+
+        $texts = array_map(fn($item) => is_scalar($item) ? trim((string) $item) : '', $items);
+
+        return array_values(array_unique(array_filter($texts, fn($text) => $text !== '')));
+    }
+
     // o campo de agente ou espaço vale pelo dado que traz
     private function typeOf(RegistrationFieldConfiguration $field): string
     {
@@ -250,7 +303,7 @@ final class ResultSpreadsheet
         }
 
         if (in_array($field['fieldType'], self::LIST_FIELD_TYPES, true)) {
-            return ($column['tipo'] ?? null) === 'lista';
+            return in_array($column['tipo'] ?? null, ['lista', self::MULTIPLE_LIST], true);
         }
 
         $types = self::FIELD_TYPES_BY_COLUMN[$column['tipo'] ?? ''] ?? null;
@@ -285,7 +338,7 @@ final class ResultSpreadsheet
         $pending = [];
 
         foreach ($columns as $column) {
-            if (($column['tipo'] ?? null) !== 'lista') {
+            if (!in_array($column['tipo'] ?? null, ['lista', self::MULTIPLE_LIST], true)) {
                 continue;
             }
 
@@ -308,10 +361,12 @@ final class ResultSpreadsheet
             return self::isAgentTypeColumn($column) ? (array) $opportunity->registrationProponentTypes : [];
         }
 
-        return array_unique(array_filter(array_map(
-            fn($meta) => self::textOf($meta->value),
-            App::i()->repo(RegistrationMeta::class)->findBy(['key' => "field_{$fieldId}"]),
-        )));
+        $answers = array_map(fn($meta) => $meta->value, App::i()->repo(RegistrationMeta::class)->findBy(['key' => "field_{$fieldId}"]));
+        $values = self::isMultipleListColumn($column)
+            ? array_merge([], ...array_map(fn($answer) => self::listOf($answer, $column['separador'] ?? null), $answers))
+            : array_map(self::textOf(...), $answers);
+
+        return array_unique(array_filter($values));
     }
 
     private function columnError(?array $column, ?array $field, mixed $fieldId): ?string
@@ -334,6 +389,11 @@ final class ResultSpreadsheet
             !$this->fits(['tipo' => $kind], $field) => i::__('O tipo deste campo não serve a este documento.'),
             default => null,
         };
+    }
+
+    private function nameError(string $type, ?array $column, ?array $field, mixed $fieldId): ?string
+    {
+        return in_array($type, $this->proponentTypes(), true) ? $this->columnError($column, $field, $fieldId) : i::__('Tipo de proponente desconhecido.');
     }
 
     private function significantWords(string $text): array

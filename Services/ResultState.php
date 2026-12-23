@@ -36,21 +36,24 @@ final class ResultState implements JsonSerializable
     }
 
     /**
-     * O formulário aberto: pendente enquanto houver obrigatória sem resposta ou linha da planilha incompleta.
+     * O formulário aberto: pendente enquanto houver obrigatória sem resposta, resposta que não cabe, linha da planilha incompleta ou questão que o plugin não reconhece.
      *
-     * @param array{answers: array, computed: array, suggested: array, missing: int[], stale: bool} $form
+     * @param array{answers: array, computed: array, suggested: array, missing: int[], unfit: object, unrecognized: object, stale: bool} $form
      */
     public static function withForm(array $structure, array $form, ?string $sendState = null, bool $sent = false): self
     {
-        $complete = !$form['missing'] && empty($form['spreadsheetPending']);
-
-        return new self($sendState ?? ($complete ? ($sent ? self::SENT : self::COMPLETE) : self::PENDING), structure: $structure, form: $form);
+        return new self($sendState ?? (self::isFilled($form) ? ($sent ? self::SENT : self::COMPLETE) : self::PENDING), structure: $structure, form: $form);
     }
 
     /** Se o formulário e a planilha estão completos, qualquer que seja a situação do envio. */
     public function isFormComplete(): bool
     {
-        return $this->structure !== null && !$this->form['missing'] && empty($this->form['spreadsheetPending']);
+        return $this->structure !== null && self::isFilled($this->form);
+    }
+
+    private static function isFilled(array $form): bool
+    {
+        return !$form['missing'] && !(array) $form['unfit'] && !(array) $form['unrecognized'] && empty($form['spreadsheetPending']);
     }
 
     /** Se o botão de envio aparece: com pendência ele também aparece, e a recusa lista o que falta. */

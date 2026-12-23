@@ -353,6 +353,14 @@ class ConectaEnteController extends \MapasCulturais\Controller
     }
 
     /**
+     * Se o envio do resultado ainda está em andamento.
+     */
+    function GET_resultSendState()
+    {
+        $this->json(['sending' => Plugin::instance()->resultService()->isSending($this->controlledOpportunity())]);
+    }
+
+    /**
      * Grava as respostas recebidas do formulário de resultado: aplica as válidas e devolve o erro das recusadas.
      */
     function POST_resultAnswers()
@@ -469,7 +477,9 @@ class ConectaEnteController extends \MapasCulturais\Controller
     function POST_resultSend()
     {
         $opportunity = $this->controlledOpportunity();
-        $request = Plugin::instance()->resultService()->requestSend($opportunity, isset($this->postData['revision']) ? (string) $this->postData['revision'] : null);
+        $revision = isset($this->postData['revision']) ? (string) $this->postData['revision'] : null;
+        $confirmedEmpty = filter_var($this->postData['confirmedEmpty'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $request = Plugin::instance()->resultService()->requestSend($opportunity, $revision, $confirmedEmpty);
 
         $request['queued'] ? $this->json(['queued' => true, 'result' => Plugin::instance()->resultService()->stateOf($opportunity)]) : $this->errorJson($request, 400);
     }

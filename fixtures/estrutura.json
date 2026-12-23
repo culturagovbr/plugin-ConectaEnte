@@ -1,24 +1,24 @@
 {
     "id_formulario": 109,
-    "id_formulario_versao": 541,
-    "versao": 12,
+    "id_formulario_versao": 692,
+    "versao": 20,
     "modulo": "RESULTADO_EDITAL",
     "secoes": [
         {
-            "id_secao": 1988,
+            "id_secao": 2791,
             "etapas": [
                 {
-                    "id_etapa": 2777,
+                    "id_etapa": 3622,
                     "nome": "Dados do Edital",
                     "questoes": [
                         {
-                            "id_questao_etapa": 13915,
+                            "id_questao_etapa": 19144,
                             "id_questao": 2186,
                             "nome": "Forma de Execução da Atividade",
                             "descricao": null,
                             "tipo_questao": "radio",
                             "tag": "resultado_1_1_espelho_forma_execucao",
-                            "requerida": true,
+                            "requerida": false,
                             "opcao": {
                                 "itens": [
                                     {
@@ -70,11 +70,11 @@
                             "valor_minimo": null,
                             "valor_maximo": null,
                             "depende_de": null,
-                            "somente_leitura": false,
+                            "somente_leitura": true,
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13916,
+                            "id_questao_etapa": 19145,
                             "id_questao": 2187,
                             "nome": "Número e título do edital",
                             "descricao": null,
@@ -97,7 +97,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13917,
+                            "id_questao_etapa": 19146,
                             "id_questao": 2188,
                             "nome": "Detalhamento do objeto",
                             "descricao": null,
@@ -124,14 +124,14 @@
             ]
         },
         {
-            "id_secao": 1989,
+            "id_secao": 2792,
             "etapas": [
                 {
-                    "id_etapa": 2778,
+                    "id_etapa": 3623,
                     "nome": "Procedimentos Complementares 1/2",
                     "questoes": [
                         {
-                            "id_questao_etapa": 13918,
+                            "id_questao_etapa": 19147,
                             "id_questao": 1838,
                             "nome": "Número total de inscritos no edital",
                             "descricao": null,
@@ -141,6 +141,7 @@
                             "opcao": null,
                             "config": {
                                 "textoPergunta": "Número total de inscritos no edital",
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 1,
@@ -155,7 +156,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13919,
+                            "id_questao_etapa": 19148,
                             "id_questao": 1839,
                             "nome": "Número total de contemplados no edital",
                             "descricao": null,
@@ -165,6 +166,7 @@
                             "opcao": null,
                             "config": {
                                 "textoPergunta": "Número total de contemplados no edital",
+                                "numericoMinimo": 0,
                                 "numericoSomenteInteiros": true
                             },
                             "sequencial": 2,
@@ -179,7 +181,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13920,
+                            "id_questao_etapa": 19149,
                             "id_questao": 1840,
                             "nome": "Valor total repassado do edital",
                             "descricao": null,
@@ -195,14 +197,14 @@
                             "placeholder": "R$ 0,00",
                             "opcao_contraria": null,
                             "permite_inclusao_outros": null,
-                            "valor_minimo": null,
+                            "valor_minimo": 0.0,
                             "valor_maximo": null,
                             "depende_de": null,
                             "somente_leitura": false,
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13921,
+                            "id_questao_etapa": 19150,
                             "id_questao": 1842,
                             "nome": "Quais procedimentos complementares foram utilizados para validar as inscrições por cotas?",
                             "descricao": null,
@@ -278,7 +280,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13922,
+                            "id_questao_etapa": 19151,
                             "id_questao": 2189,
                             "nome": "Dados de contemplados por categoria",
                             "descricao": null,
@@ -298,13 +300,13 @@
                                             "opcoes": null,
                                             "formula": null,
                                             "formatoData": null,
-                                            "obrigatoria": false,
-                                            "placeholder": null,
+                                            "obrigatoria": true,
+                                            "placeholder": "Informe o nome da categoria",
                                             "valorMaximo": null,
                                             "valorMinimo": null,
-                                            "maxCaracteres": null,
+                                            "maxCaracteres": 120,
                                             "minCaracteres": null,
-                                            "somenteLeitura": true
+                                            "somenteLeitura": false
                                         },
                                         {
                                             "id": "quantidade_contemplados",
@@ -317,7 +319,7 @@
                                             "obrigatoria": true,
                                             "placeholder": null,
                                             "valorMaximo": null,
-                                            "valorMinimo": null,
+                                            "valorMinimo": 0,
                                             "maxCaracteres": null,
                                             "minCaracteres": null,
                                             "somenteLeitura": false
@@ -333,22 +335,57 @@
                                             "obrigatoria": true,
                                             "placeholder": null,
                                             "valorMaximo": null,
-                                            "valorMinimo": null,
+                                            "valorMinimo": 0,
                                             "maxCaracteres": null,
                                             "minCaracteres": null,
                                             "somenteLeitura": false
+                                        },
+                                        {
+                                            "id": "valor_total_categoria",
+                                            "nome": "Valor total por categoria",
+                                            "tipo": "formula",
+                                            "formula": {
+                                                "tipo": "multiplicacao",
+                                                "operandos": [
+                                                    {
+                                                        "coluna": "quantidade_contemplados"
+                                                    },
+                                                    {
+                                                        "coluna": "valor_individual"
+                                                    }
+                                                ],
+                                                "formatarMonetario": true
+                                            },
+                                            "obrigatoria": false,
+                                            "somenteLeitura": true
                                         }
                                     ],
                                     "maxLinhas": null,
                                     "minLinhas": 0,
                                     "linhaModelo": null,
+                                    "linhaRodape": {
+                                        "celulas": {
+                                            "categoria": {
+                                                "tipo": "texto",
+                                                "texto": "Total"
+                                            },
+                                            "valor_total_categoria": {
+                                                "tipo": "valor",
+                                                "agregacao": "soma"
+                                            },
+                                            "quantidade_contemplados": {
+                                                "tipo": "valor",
+                                                "agregacao": "soma"
+                                            }
+                                        }
+                                    },
                                     "acoesPermitidas": [
                                         "adicionar",
                                         "editar",
                                         "excluir"
                                     ],
                                     "permitirNovasLinhas": true,
-                                    "textoBotaoAdicionar": "Adicionar linha",
+                                    "textoBotaoAdicionar": "Adicionar categoria",
                                     "formaDePreenchimento": "direta",
                                     "habilitarBuscaLinhas": false
                                 },
@@ -362,7 +399,7 @@
                             "valor_minimo": null,
                             "valor_maximo": null,
                             "depende_de": null,
-                            "somente_leitura": true,
+                            "somente_leitura": false,
                             "editavel": null
                         }
                     ]
@@ -370,14 +407,14 @@
             ]
         },
         {
-            "id_secao": 1990,
+            "id_secao": 2793,
             "etapas": [
                 {
-                    "id_etapa": 2779,
+                    "id_etapa": 3624,
                     "nome": "Procedimentos Complementares 2/2",
                     "questoes": [
                         {
-                            "id_questao_etapa": 13923,
+                            "id_questao_etapa": 19152,
                             "id_questao": 1843,
                             "nome": "A execução da atividade ocorreu conforme o planejado?",
                             "descricao": null,
@@ -400,7 +437,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13924,
+                            "id_questao_etapa": 19153,
                             "id_questao": 2280,
                             "nome": "Qual a data prevista de entrega final das informações de execução do edital?",
                             "descricao": null,
@@ -409,7 +446,23 @@
                             "requerida": true,
                             "opcao": null,
                             "config": {
-                                "textoPergunta": "Qual a data prevista de entrega final das informações de execução do edital?"
+                                "dataMaxima": "2030-12-31",
+                                "dataMinima": "2024-01-01",
+                                "textoPergunta": "Qual a data prevista de entrega final das informações de execução do edital?",
+                                "regrasValidacao": [
+                                    {
+                                        "id": "d3d394c3-c8a0-4a16-a492-7b2ec1587297",
+                                        "modo": "SIMPLES",
+                                        "valor": "2024-01-01",
+                                        "tipoRegra": "DATA_MINIMA"
+                                    },
+                                    {
+                                        "id": "b33e5c4e-eccf-4c55-842f-9d1156cf405c",
+                                        "modo": "SIMPLES",
+                                        "valor": "2030-12-31",
+                                        "tipoRegra": "DATA_MAXIMA"
+                                    }
+                                ]
                             },
                             "sequencial": 2,
                             "mascara": null,
@@ -423,7 +476,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13925,
+                            "id_questao_etapa": 19154,
                             "id_questao": 2965,
                             "nome": "Comentários e Observações",
                             "descricao": null,
@@ -442,8 +495,9 @@
                                             },
                                             "quando": {
                                                 "valor": true,
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 13923
+                                                "fonteIdQuestaoEtapa": 19152
                                             }
                                         }
                                     ],
@@ -464,7 +518,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13926,
+                            "id_questao_etapa": 19155,
                             "id_questao": 1845,
                             "nome": "Comentários e Observações",
                             "descricao": null,
@@ -483,8 +537,9 @@
                                             },
                                             "quando": {
                                                 "valor": false,
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 13923
+                                                "fonteIdQuestaoEtapa": 19152
                                             }
                                         }
                                     ],
@@ -509,14 +564,14 @@
             ]
         },
         {
-            "id_secao": 1991,
+            "id_secao": 2794,
             "etapas": [
                 {
-                    "id_etapa": 2780,
+                    "id_etapa": 3625,
                     "nome": "Upload de arquivos",
                     "questoes": [
                         {
-                            "id_questao_etapa": 13927,
+                            "id_questao_etapa": 19156,
                             "id_questao": 2079,
                             "nome": "PDF com publicação do resultado no Diário Oficial ou meio oficial de comunicação, se houver",
                             "descricao": null,
@@ -543,7 +598,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13928,
+                            "id_questao_etapa": 19157,
                             "id_questao": 2653,
                             "nome": "Documentação comprobatória da implementação das ações afirmativas e medidas de acessibilidade, conforme Instrução Normativa MinC nº 10/2023.",
                             "descricao": null,
@@ -552,6 +607,14 @@
                             "requerida": false,
                             "opcao": null,
                             "config": {
+                                "formatos": [
+                                    ".pdf",
+                                    ".jpg",
+                                    ".png",
+                                    ".xls",
+                                    ".xlsx",
+                                    ".csv"
+                                ],
                                 "multiplos": true,
                                 "textoPergunta": "Documentação comprobatória da implementação das ações afirmativas e medidas de acessibilidade, conforme Instrução Normativa MinC nº 10/2023."
                             },
@@ -567,7 +630,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13929,
+                            "id_questao_etapa": 19158,
                             "id_questao": 2080,
                             "nome": "Outros documentos",
                             "descricao": null,
@@ -591,7 +654,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13930,
+                            "id_questao_etapa": 19159,
                             "id_questao": 2077,
                             "nome": "Planilha de resultados — TEC/Fomento/Colaboração",
                             "descricao": null,
@@ -609,9 +672,15 @@
                                                 "mostrar": true
                                             },
                                             "quando": {
-                                                "valor": "fe_tec",
-                                                "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 13915
+                                                "valor": [
+                                                    "fe_tec",
+                                                    "fe_fomento",
+                                                    "fe_colaboracao",
+                                                    "fe_outros"
+                                                ],
+                                                "escopo": "intra",
+                                                "operador": "in",
+                                                "fonteIdQuestaoEtapa": 19144
                                             }
                                         }
                                     ],
@@ -622,15 +691,14 @@
                                     ".xlsx"
                                 ],
                                 "multiplos": false,
-                                "anexoModelo": {
-                                    "id": "76817fee79fb4e69805aca72ef6744f5",
-                                    "nome": "Planilha de resultados - 1.1 Fomento cultural TEC.xlsx",
-                                    "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "tamanhoBytes": 59962
-                                },
-                                "tamanhoMaxMb": 10,
+                                "tamanhoMaxMb": 30,
                                 "textoPergunta": "Planilha de resultados — TEC/Fomento/Colaboração",
-                                "anexoModeloLocal": true
+                                "descricaoAnexos": {
+                                    "exibir": false,
+                                    "rotulo": "Descrição",
+                                    "obrigatoria": false,
+                                    "limiteCaracteres": 120
+                                }
                             },
                             "sequencial": 4,
                             "mascara": null,
@@ -644,7 +712,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13931,
+                            "id_questao_etapa": 19160,
                             "id_questao": 2966,
                             "nome": "Planilha de resultados — Bolsa",
                             "descricao": null,
@@ -663,8 +731,9 @@
                                             },
                                             "quando": {
                                                 "valor": "fe_bolsa",
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 13915
+                                                "fonteIdQuestaoEtapa": 19144
                                             }
                                         }
                                     ],
@@ -675,15 +744,14 @@
                                     ".xlsx"
                                 ],
                                 "multiplos": false,
-                                "anexoModelo": {
-                                    "id": "4e4ff92c0ab84804b5074eb319aa1c38",
-                                    "nome": "Planilha de resultados - 1.1 Fomento cultural Bolsa.xlsx",
-                                    "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "tamanhoBytes": 55403
-                                },
-                                "tamanhoMaxMb": 10,
+                                "tamanhoMaxMb": 30,
                                 "textoPergunta": "Planilha de resultados — Bolsa",
-                                "anexoModeloLocal": true
+                                "descricaoAnexos": {
+                                    "exibir": false,
+                                    "rotulo": "Descrição",
+                                    "obrigatoria": false,
+                                    "limiteCaracteres": 120
+                                }
                             },
                             "sequencial": 5,
                             "mascara": null,
@@ -697,7 +765,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13932,
+                            "id_questao_etapa": 19161,
                             "id_questao": 2967,
                             "nome": "Planilha de resultados — Premiação",
                             "descricao": null,
@@ -716,8 +784,9 @@
                                             },
                                             "quando": {
                                                 "valor": "fe_premio",
+                                                "escopo": "intra",
                                                 "operador": "eq",
-                                                "fonteIdQuestaoEtapa": 13915
+                                                "fonteIdQuestaoEtapa": 19144
                                             }
                                         }
                                     ],
@@ -728,15 +797,14 @@
                                     ".xlsx"
                                 ],
                                 "multiplos": false,
-                                "anexoModelo": {
-                                    "id": "4add210f5f3e46dab7f9f3512852d38c",
-                                    "nome": "Planilha de resultados - 1.1 Fomento cultural Premiação.xlsx",
-                                    "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    "tamanhoBytes": 55427
-                                },
-                                "tamanhoMaxMb": 10,
+                                "tamanhoMaxMb": 30,
                                 "textoPergunta": "Planilha de resultados — Premiação",
-                                "anexoModeloLocal": true
+                                "descricaoAnexos": {
+                                    "exibir": false,
+                                    "rotulo": "Descrição",
+                                    "obrigatoria": false,
+                                    "limiteCaracteres": 120
+                                }
                             },
                             "sequencial": 6,
                             "mascara": null,
@@ -750,7 +818,7 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13933,
+                            "id_questao_etapa": 19162,
                             "id_questao": 2654,
                             "nome": "Informação de comissão avaliadora",
                             "descricao": null,
@@ -879,7 +947,37 @@
                             "editavel": null
                         },
                         {
-                            "id_questao_etapa": 13934,
+                            "id_questao_etapa": 19163,
+                            "id_questao": 2078,
+                            "nome": "Comprovantes da comissão avaliadora",
+                            "descricao": null,
+                            "tipo_questao": "anexo",
+                            "tag": "planilha_pdf_de_comissao_avaliadora",
+                            "requerida": false,
+                            "opcao": null,
+                            "config": {
+                                "formatos": [
+                                    ".pdf",
+                                    ".xlsx",
+                                    ".xls",
+                                    ".csv"
+                                ],
+                                "multiplos": true,
+                                "textoPergunta": "Comprovantes da comissão avaliadora"
+                            },
+                            "sequencial": 8,
+                            "mascara": null,
+                            "placeholder": null,
+                            "opcao_contraria": null,
+                            "permite_inclusao_outros": null,
+                            "valor_minimo": null,
+                            "valor_maximo": null,
+                            "depende_de": null,
+                            "somente_leitura": false,
+                            "editavel": null
+                        },
+                        {
+                            "id_questao_etapa": 19164,
                             "id_questao": 2081,
                             "nome": "Declaração de responsabilidade e veracidade",
                             "descricao": null,
@@ -900,7 +998,7 @@
                             "config": {
                                 "textoPergunta": "Declaração de responsabilidade e veracidade"
                             },
-                            "sequencial": 8,
+                            "sequencial": 9,
                             "mascara": null,
                             "placeholder": null,
                             "opcao_contraria": null,

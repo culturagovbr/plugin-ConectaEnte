@@ -14,8 +14,8 @@ use Tests\Abstract\TestCase;
  */
 class ResultOutcomeTest extends TestCase
 {
-    const REQUIRED_MISSING = ['message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Declarações com assinatura via certificado digital do govbr..', 'errors' => [['field' => 'questao:13934', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '13934']]], 'error_count' => 1];
-    const ATTACHMENT_MISSING = ['message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Planilha de resultados — Bolsa.', 'errors' => [['field' => 'questao:13931', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '13931']]], 'error_count' => 1];
+    const REQUIRED_MISSING = ['message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Declarações com assinatura via certificado digital do govbr..', 'errors' => [['field' => 'questao:19164', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '19164']]], 'error_count' => 1];
+    const ATTACHMENT_MISSING = ['message' => 'Erro ao processar a requisição. Há questões obrigatórias não respondidas: Planilha de resultados — Bolsa.', 'errors' => [['field' => 'questao:19160', 'message' => 'Esta questão é obrigatória.', 'location' => ['body', 'respostas', '19160']]], 'error_count' => 1];
     const NO_SPREADSHEET_MODEL = ['detail' => 'Edital sem modelo de planilha de resultados: Forma de execução da ação 1.1 não respondida no edital'];
 
     function testARequiredQuestionIsNamedByTheStructureNotByTheServerPhrase()
@@ -23,13 +23,35 @@ class ResultOutcomeTest extends TestCase
         $outcome = $this->describe(422, self::REQUIRED_MISSING);
 
         $this->assertCount(1, $outcome['items']);
-        $this->assertStringStartsWith($this->labelOf(13934), $outcome['items'][0]);
+        $this->assertStringStartsWith($this->labelOf(19164), $outcome['items'][0]);
         $this->assertStringNotContainsString('govbr..', $outcome['items'][0], 'A frase do servidor não é o texto da questão.');
     }
 
     function testAMissingAttachmentIsNamedToo()
     {
-        $this->assertStringStartsWith($this->labelOf(13931), $this->describe(422, self::ATTACHMENT_MISSING)['items'][0]);
+        $this->assertStringStartsWith($this->labelOf(19160), $this->describe(422, self::ATTACHMENT_MISSING)['items'][0]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith([400, ['detail' => ['message' => 'Questões recusadas', 'ids' => [13920, 13921]]]])]
+    #[\PHPUnit\Framework\Attributes\TestWith([422, ['message' => 'Erro.', 'errors' => [['field' => 'questao:13920', 'message' => 'Questões recusadas'], ['field' => 'questao:13921', 'message' => 'Questões recusadas']]]])]
+    function testAQuestionOutOfTheFormMeansTheFormChanged(int $status, array $body)
+    {
+        $outcome = $this->describe($status, $body);
+
+        $this->assertStringContainsString('formulário de resultado mudou', $outcome['message']);
+        $this->assertSame(['Questão que não está mais no formulário: Questões recusadas'], $outcome['items']);
+    }
+
+    function testWithoutTheFormTheRefusedQuestionIsNotCalledOutdated()
+    {
+        $errors = ['fields' => [['questionId' => 13920, 'field' => 'questao:13920', 'message' => 'Obrigatória.']]];
+
+        $this->assertStringContainsString('recusou respostas', (new ResultOutcome())->describe($this->rejected(422, $errors))['message']);
+    }
+
+    function testAQuestionOfTheFormIsARefusedAnswer()
+    {
+        $this->assertStringContainsString('recusou respostas', $this->describe(422, self::REQUIRED_MISSING)['message']);
     }
 
     function testADetailIsShownAsText()
@@ -38,6 +60,16 @@ class ResultOutcomeTest extends TestCase
 
         $this->assertSame(self::NO_SPREADSHEET_MODEL['detail'], $outcome['message']);
         $this->assertSame([], $outcome['items']);
+    }
+
+    function testAnActionWhoseSpreadsheetTheCultBrDoesNotTakeIsExplained()
+    {
+        $detail = 'O formulário de resultado deste edital não tem a questão da planilha de resultados (tag planilha_de_resultados_conforme_padrao_de_dados ou upload_planilha_csv_<ação>).';
+
+        $message = $this->describe(422, ['detail' => $detail])['message'];
+
+        $this->assertStringContainsString('ainda não recebe a planilha de contemplados', $message);
+        $this->assertStringContainsString('Nada foi publicado', $message);
     }
 
     function testARefusedRowShowsTheLineTheColumnNameAndTheRegistration()
@@ -106,16 +138,16 @@ class ResultOutcomeTest extends TestCase
 
     function testAQuestionThatEndsInPunctuationTakesNoColon()
     {
-        $errors = ['fields' => [['questionId' => 13924, 'field' => 'questao:13924', 'message' => 'A data é anterior à do edital.']]];
+        $errors = ['fields' => [['questionId' => 19153, 'field' => 'questao:19153', 'message' => 'A data é anterior à do edital.']]];
 
         $this->assertStringContainsString('? A data é anterior', (new ResultOutcome($this->form()))->describe($this->rejected(422, $errors))['items'][0]);
     }
 
     function testTheRefusedQuestionIsMarkedUntilItsAnswerChanges()
     {
-        $field = ['questionId' => 13924, 'field' => 'questao:13924', 'message' => 'Data inválida.'];
+        $field = ['questionId' => 19153, 'field' => 'questao:19153', 'message' => 'Data inválida.'];
 
-        $this->assertSame([13924 => 'Data inválida.'], (array) $this->refused(['fields' => [$field]])['refusedQuestions']);
+        $this->assertSame([19153 => 'Data inválida.'], (array) $this->refused(['fields' => [$field]])['refusedQuestions']);
         $this->assertSame([], (array) $this->refused(['fields' => [['edited' => true] + $field]])['refusedQuestions']);
     }
 
@@ -130,7 +162,7 @@ class ResultOutcomeTest extends TestCase
 
     function testAnAcceptedResultMarksNothing()
     {
-        $errors = ['status' => 422, 'fields' => [['questionId' => 13924, 'field' => 'questao:13924', 'message' => 'Data inválida.']]];
+        $errors = ['status' => 422, 'fields' => [['questionId' => 19153, 'field' => 'questao:19153', 'message' => 'Data inválida.']]];
 
         $this->assertSame([], (array) (new ResultOutcome($this->form()))->describe(['status' => ResultSender::STATUS_SUCCESS, 'errors' => $errors])['refusedQuestions']);
     }

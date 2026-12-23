@@ -49,6 +49,7 @@ $this->import('
                                 <td>
                                     <label :for="fieldId('coluna', column.coluna)">{{ column.nome }}</label>
                                     <small v-if="column.obrigatoriedade === 'condicional' && column.condicao" class="field__description conectaente-result-mapping__hint">{{ column.condicao }}</small>
+                                    <small v-if="isAwardedName(column)" class="field__description conectaente-result-mapping__hint"><?php i::_e('Vale para os tipos de proponente sem campo próprio na tabela abaixo. Sem nenhum campo, só a pessoa física recebe o nome do responsável pela inscrição.') ?></small>
                                 </td>
                                 <td>
                                     <div class="field" :class="{ error: errors['columns.' + column.coluna] }">
@@ -71,12 +72,13 @@ $this->import('
                     </table>
                 </div>
 
-                <h4><?php i::_e('Documento do responsável, por tipo de proponente') ?></h4>
+                <h4><?php i::_e('Nome e documento do contemplado, por tipo de proponente') ?></h4>
                 <div class="conectaente-result-table__scroll">
                     <table class="conectaente-result-table">
                         <thead>
                             <tr>
                                 <th><?php i::_e('Tipo de proponente') ?></th>
+                                <th v-if="hasAwardedName"><?php i::_e('Nome do contemplado') ?></th>
                                 <th><?php i::_e('CPF') ?></th>
                                 <th><?php i::_e('CNPJ') ?></th>
                             </tr>
@@ -84,6 +86,21 @@ $this->import('
                         <tbody>
                             <tr v-for="type in view.proponentTypes" :key="type">
                                 <td>{{ type }}</td>
+                                <td v-if="hasAwardedName">
+                                    <div class="field" :class="{ error: errors['names.' + type] }">
+                                        <div class="field__input">
+                                            <select :value="view.mapping.names[type] ?? ''" :aria-label="'<?php i::esc_attr_e('Nome do contemplado') ?>, ' + type" @change="chooseName(type, $event)">
+                                                <option value=""><?php i::_e('Não se aplica') ?></option>
+                                                <option v-if="isGone(view.mapping.names[type])" :value="view.mapping.names[type]"><?php i::_e('Campo que não existe mais na ficha') ?></option>
+                                                <optgroup v-for="group in fieldGroups" :key="group.label" :label="group.label">
+                                                    <option v-for="field in group.fields" :key="field.id" :value="field.id">{{ field.title }}</option>
+                                                </optgroup>
+                                            </select>
+                                        </div>
+                                        <small v-if="isGone(view.mapping.names[type])" class="field__error" role="alert"><?php i::_e('O campo ligado não existe mais na ficha. Escolha outro.') ?></small>
+                                        <small v-if="errors['names.' + type]" class="field__error" role="alert">{{ errors['names.' + type] }}</small>
+                                    </div>
+                                </td>
                                 <td v-for="kind in documentKinds" :key="kind.key">
                                     <div v-if="kind.key === 'cpf' || hasCnpj(type)" class="field" :class="{ error: errors['documents.' + type + '.' + kind.key] }">
                                         <div class="field__input">

@@ -43,15 +43,15 @@ class ResultPayloadTest extends TestCase
 
         $this->assertSame(['id_tipo', 'id_status', 'data_publicacao', 'respostas'], array_keys($payload), 'Sem anexos e sem tipo_planilha, como o corpo aceito.');
         $this->assertSame(3, $payload['id_status']);
-        $this->assertSame('Termo de Execução Cultural (Lei nº 14.903/2024)', $byQuestion[13915], 'A escolha viaja pelo rótulo.');
-        $this->assertIsInt($byQuestion[13918]);
-        $this->assertSame(2, $byQuestion[13919], 'Os contemplados vêm da fase final.');
-        $this->assertSame(15000, $byQuestion[13920]);
-        $this->assertSame(['Heteroidentificação para pessoas negras'], $byQuestion[13921]);
-        $this->assertTrue($byQuestion[13923]);
-        $this->assertSame('2026-12-15', $byQuestion[13924]);
-        $this->assertSame(self::COMMITTEE, $byQuestion[13933], 'A tabela vai como lista de objetos pela chave da coluna.');
-        $this->assertSame([self::DECLARATION], $byQuestion[13934]);
+        $this->assertArrayNotHasKey(19144, $byQuestion, 'A forma de execução é espelho do edital.');
+        $this->assertIsInt($byQuestion[19147]);
+        $this->assertSame(2, $byQuestion[19148], 'Os contemplados vêm da fase final.');
+        $this->assertSame(15000, $byQuestion[19149]);
+        $this->assertSame(['Heteroidentificação para pessoas negras'], $byQuestion[19150]);
+        $this->assertTrue($byQuestion[19152]);
+        $this->assertSame('2026-12-15', $byQuestion[19153]);
+        $this->assertSame(self::COMMITTEE, $byQuestion[19162], 'A tabela vai como lista de objetos pela chave da coluna.');
+        $this->assertSame([self::DECLARATION], $byQuestion[19164]);
         foreach ($payload['respostas'] as $response) {
             $this->assertSame(['id_par_questao', 'resposta'], array_keys($response));
         }
@@ -59,21 +59,31 @@ class ResultPayloadTest extends TestCase
 
     function testAnInvisibleQuestionStaysOutOfTheBody()
     {
-        $opportunity = $this->answeredEdital([13926 => 'Comentário que a regra esconde.']);
+        $opportunity = $this->answeredEdital([19155 => 'Comentário que a regra esconde.']);
 
         $ids = array_column($this->build($opportunity)['payload']['respostas'], 'id_par_questao');
 
-        $this->assertNotContains(13926, $ids, 'Com a 13923 = sim a 13926 é invisível, e o servidor não a cobra.');
-        $this->assertNotContains(13916, $ids, 'O espelho só leitura sem valor também fica fora.');
+        $this->assertNotContains(19155, $ids, 'Com a 19152 = sim a 19155 é invisível, e o servidor não a cobra.');
+        $this->assertNotContains(19145, $ids, 'O espelho só leitura sem valor também fica fora.');
     }
 
     function testTheComplementTravelsWithTheLabel()
     {
+        $this->form = $this->structure('estrutura.versao-541.json');
         $opportunity = $this->answeredEdital([13915 => ['id' => 'fe_outros', 'complemento' => 'Termo de cessão de uso']]);
 
         $byQuestion = array_column(array_map(fn($response) => [$response['id_par_questao'], $response['resposta']['resposta']], $this->build($opportunity)['payload']['respostas']), 1, 0);
 
         $this->assertSame('Outros: Termo de cessão de uso', $byQuestion[13915]);
+    }
+
+    function testASingleChoiceTravelsByItsLabel()
+    {
+        $this->form = $this->structure('estrutura.versao-541.json');
+
+        $responses = $this->build($this->answeredEdital([13915 => 'fe_tec']))['payload']['respostas'];
+
+        $this->assertSame('Termo de Execução Cultural (Lei nº 14.903/2024)', array_column($responses, 'resposta', 'id_par_questao')[13915]['resposta']);
     }
 
     function testTheRetificationDateIsTheMomentOfTheSend()
@@ -89,7 +99,7 @@ class ResultPayloadTest extends TestCase
 
         $final = $this->build($opportunity, ResultPayload::TYPE_FINAL)['hash'];
         $corrected = $this->build($this->reloaded($opportunity), ResultPayload::TYPE_CORRECTED)['hash'];
-        Plugin::instance()->resultAnswers()->save($this->reloaded($opportunity), $this->form(), [13925 => 'Outro comentário.']);
+        Plugin::instance()->resultAnswers()->save($this->reloaded($opportunity), $this->form(), [19154 => 'Outro comentário.']);
         $changed = $this->build($this->reloaded($opportunity), ResultPayload::TYPE_FINAL)['hash'];
 
         $this->assertSame($final, $corrected, 'O mesmo conteúdo como retificado não é reenvio novo.');
@@ -120,15 +130,16 @@ class ResultPayloadTest extends TestCase
 
     function testAnAttachmentGoesByTheFileNameWithTheFile()
     {
-        $opportunity = $this->answeredEdital([13915 => 'fe_bolsa']);
+        $this->form = $this->structure('estrutura.acao-14.json');
+        $opportunity = $this->answeredEdital();
         $path = sys_get_temp_dir() . '/' . uniqid('anexo-') . '.csv';
         file_put_contents($path, "a;b\n1;2\n");
-        Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $this->form(), 13931, ['name' => 'planilha-bolsa.csv', 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
+        Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $this->form(), 19256, ['name' => 'planilha-bolsa.csv', 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
 
         $built = $this->build($this->reloaded($opportunity));
         $byQuestion = array_column(array_map(fn($response) => [$response['id_par_questao'], $response['resposta']['resposta']], $built['payload']['respostas']), 1, 0);
 
-        $this->assertSame('planilha-bolsa.csv', $byQuestion[13931], 'É a forma da prova U2.');
+        $this->assertSame('planilha-bolsa.csv', $byQuestion[19256]);
         $this->assertSame('planilha-bolsa.csv', $built['files'][0]['name']);
     }
 
@@ -140,22 +151,70 @@ class ResultPayloadTest extends TestCase
         foreach (['documento-1.csv', 'documento-2.csv'] as $name) {
             $path = sys_get_temp_dir() . '/' . uniqid('anexo-') . '.csv';
             file_put_contents($path, "a;b\n1;2\n");
-            Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $form, 13929, ['name' => $name, 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
+            Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $form, 19158, ['name' => $name, 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
         }
 
         $built = $this->build($this->reloaded($opportunity));
         $byQuestion = array_column(array_map(fn($response) => [$response['id_par_questao'], $response['resposta']['resposta']], $built['payload']['respostas']), 1, 0);
 
-        $this->assertSame(['documento-1.csv', 'documento-2.csv'], $byQuestion[13929], 'Os dois vão em arquivos; a resposta cita os dois.');
+        $this->assertSame(['documento-1.csv', 'documento-2.csv'], $byQuestion[19158], 'Os dois vão em arquivos; a resposta cita os dois.');
         $this->assertCount(2, $built['files']);
+    }
+
+    function testTheFixedRowsTravelAsTheCultBrKeepsThem()
+    {
+        $this->form = $this->structure('estrutura.acao-5.json');
+        $opportunity = $this->answeredEdital([19029 => array_map(fn($quantity) => ['grupo' => '', 'quantidade' => $quantity], [1, 0, 0, 0, 0])]);
+
+        $responses = array_column($this->build($opportunity)['payload']['respostas'], 'resposta', 'id_par_questao');
+
+        $this->assertEquals([
+            ['id' => 'contemplados_ampla_concorrencia_resultado_1_5', 'grupo' => 'Contemplados em ampla concorrência', 'quantidade' => 1],
+            ['id' => 'contemplados_pessoas_negras_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas negras', 'quantidade' => 0],
+            ['id' => 'contemplados_pessoas_indigenas_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas indígenas', 'quantidade' => 0],
+            ['id' => 'contemplados_pessoas_pcd_resultado_1_5', 'grupo' => 'Contemplados em cotas para pessoas com deficiência', 'quantidade' => 0],
+            ['id' => 'contemplados_outros_grupos_resultado_1_5', 'grupo' => 'Contemplados em cotas para outros grupos', 'quantidade' => 0],
+        ], $responses[19029]['resposta'], 'É a forma do rascunho aceito em 22/12.');
+    }
+
+    function testTheListsAndTheDateOfATableTravelAsTheCultBrKeepsThem()
+    {
+        $this->form = $this->structure('estrutura.acao-5.json');
+        $space = [
+            'tipo_espaco' => 'Atelier',
+            'quantidade' => 1,
+            'nome_espaco_equipamento' => 'Espaço de teste',
+            'cep' => '70040-010',
+            'uf' => 'DF',
+            'territorios_prioritarios' => ['Periferia'],
+            'porte' => 'Pequeno: até 499 m²',
+            'uso_subsidio' => ['Para custear atividades-fim (atividades culturais).'],
+            'atividade_regular' => 'Sim',
+            'data_finalizacao_subsidio' => '2027-06-30',
+        ];
+
+        $responses = array_column($this->build($this->answeredEdital([19031 => [$space]]))['payload']['respostas'], 'resposta', 'id_par_questao');
+
+        $this->assertEquals([$space], $responses[19031]['resposta'], 'É a forma do rascunho aceito em 22/12.');
+    }
+
+    function testTheLinesGoWithoutAnAnswerForTheSpreadsheetQuestion()
+    {
+        $this->form = new ResultForm($this->structure('estrutura.acao-14.json')->structure, true);
+        $opportunity = $this->answeredEdital([], ['possui_planilha' => true, 'campos' => [['ordem' => 1, 'coluna' => 'nome', 'nome' => 'Nome', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]]);
+
+        $payload = $this->build($opportunity)['payload'];
+
+        $this->assertCount(2, $payload['linhas']);
+        $this->assertNotContains(19256, array_column($payload['respostas'], 'id_par_questao'));
     }
 
     function testLinesWithAnAttachmentAreRefusedBeforeTheSend()
     {
-        $opportunity = $this->answeredEdital([13915 => 'fe_bolsa'], ['possui_planilha' => true, 'campos' => [['ordem' => 1, 'coluna' => 'nome', 'nome' => 'Nome', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]]);
+        $opportunity = $this->answeredEdital([], ['possui_planilha' => true, 'campos' => [['ordem' => 1, 'coluna' => 'nome', 'nome' => 'Nome', 'tipo' => 'texto', 'obrigatoriedade' => 'opcional']]]);
         $path = sys_get_temp_dir() . '/' . uniqid('anexo-') . '.csv';
         file_put_contents($path, "a;b\n1;2\n");
-        Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $this->form(), 13931, ['name' => 'planilha-bolsa.csv', 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
+        Plugin::instance()->resultAttachments()->attach($this->reloaded($opportunity), $this->form(), 19160, ['name' => 'planilha-bolsa.csv', 'type' => 'text/csv', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => filesize($path)]);
 
         $built = $this->build($this->reloaded($opportunity));
 
@@ -176,14 +235,13 @@ class ResultPayloadTest extends TestCase
         }
 
         Plugin::instance()->resultAnswers()->save($this->reloaded($opportunity), $this->form(), $answers + [
-            13915 => 'fe_tec',
-            13920 => 15000,
-            13921 => ['heteroidentificacao'],
-            13923 => true,
-            13924 => '2026-12-15',
-            13925 => 'Execução realizada conforme o planejado, sem intercorrências.',
-            13933 => self::COMMITTEE,
-            13934 => ['declaracao_integral'],
+            19149 => 15000,
+            19150 => ['heteroidentificacao'],
+            19152 => true,
+            19153 => '2026-12-15',
+            19154 => 'Execução realizada conforme o planejado, sem intercorrências.',
+            19162 => self::COMMITTEE,
+            19164 => ['declaracao_integral'],
         ]);
 
         return $this->reloaded($opportunity);
@@ -196,6 +254,11 @@ class ResultPayloadTest extends TestCase
 
     private function form(): ResultForm
     {
-        return $this->form ??= new ResultForm(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/estrutura.json'), true));
+        return $this->form ??= $this->structure('estrutura.json');
+    }
+
+    private function structure(string $fixture): ResultForm
+    {
+        return new ResultForm(json_decode((string) file_get_contents(Plugin::instance()->fixturesPath() . '/' . $fixture), true));
     }
 }

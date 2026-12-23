@@ -9,6 +9,8 @@ use MapasCulturais\i;
  */
 final class ResultOutcome
 {
+    const NO_SPREADSHEET_QUESTION = 'não tem a questão da planilha';
+
     /**
      * @param array<string, string> $columnLabels o nome de cada coluna do modelo de planilha
      * @param array<int, string> $registrationNumbers o número que a grade mostra, por inscrição
@@ -52,12 +54,14 @@ final class ResultOutcome
         $detail = $errors['detail'] ?? null;
 
         return match (true) {
+            in_array($httpStatus, [400, 422], true) && $this->hasOutdatedQuestion($errors['fields'] ?? []) => $this->formChanged(),
             $httpStatus === 400 => $this->badRequest((string) $detail),
             $httpStatus === 401 => i::__('O CultBR recusou o token do Ente Federado. Quem administra os Entes Federados precisa conferir o token.'),
             $httpStatus === 403 => i::__('O Ente Federado não tem permissão sobre este edital no CultBR.'),
             $httpStatus === 404 => i::__('O CultBR não encontrou este edital. Reenvie o edital antes do resultado.'),
             $httpStatus === 413 => i::__('O resultado passou do tamanho que o CultBR aceita.'),
             $httpStatus === 422 && !empty($errors['rows']) => i::__('O CultBR recusou linhas da planilha de contemplados. Nenhuma linha foi gravada.'),
+            $httpStatus === 422 && str_contains((string) $detail, self::NO_SPREADSHEET_QUESTION) => i::__('O CultBR ainda não recebe a planilha de contemplados da ação deste edital. Nada foi publicado, e não há o que corrigir no Mapas.'),
             $httpStatus === 422 && !empty($errors['fields']) => i::__('O CultBR recusou respostas do formulário.'),
             default => $detail ?: ($reason ?: sprintf(i::__('O CultBR recusou o resultado (HTTP %d).'), $httpStatus)),
         };
@@ -71,20 +75,39 @@ final class ResultOutcome
 
         return match (true) {
             str_contains($lower, 'não permite resultados') => i::__('O CultBR não aceita resultado para a ação deste edital.'),
-            str_contains($lower, 'questão') || str_contains($lower, 'questao') => i::__('O formulário de resultado mudou no CultBR. Recarregue a aba, confira as respostas e envie de novo.'),
+            str_contains($lower, 'questão') || str_contains($lower, 'questao') => $this->formChanged(),
             str_contains($lower, 'ação') || str_contains($lower, 'acao') => i::__('O edital está sem ação associada no CultBR. Reenvie o edital antes do resultado.'),
             default => $detail !== '' ? $detail : i::__('O CultBR recusou o pedido de envio.'),
         };
     }
 
+    private function formChanged(): string
+    {
+        return i::__('O formulário de resultado mudou no CultBR. Recarregue a aba, confira as respostas e envie de novo.');
+    }
+
+    private function hasOutdatedQuestion(array $fields): bool
+    {
+        return (bool) array_filter($fields, $this->isOutdated(...));
+    }
+
+    private function isOutdated(array $field): bool
+    {
+        return $this->form && isset($field['questionId']) && !$this->form->question((int) $field['questionId']);
+    }
+
     private function fieldItems(array $fields): array
     {
-        return array_map(function ($field) {
+        return array_values(array_unique(array_map(function ($field) {
+            if ($this->isOutdated($field)) {
+                return $this->labelled(i::__('Questão que não está mais no formulário'), (string) $field['message']);
+            }
+
             $question = isset($field['questionId']) ? $this->form?->question((int) $field['questionId']) : null;
             $name = $question ? ($question['config']['textoPergunta'] ?? $question['nome'] ?? $field['field']) : $field['field'];
 
             return $this->labelled($name, (string) $field['message']);
-        }, $fields);
+        }, $fields)));
     }
 
     // a pergunta que já termina em pontuação não leva dois-pontos
