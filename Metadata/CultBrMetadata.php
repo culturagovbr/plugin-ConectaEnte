@@ -72,8 +72,15 @@ final class CultBrMetadata
         self::RESULT_SEND_ERRORS,
     ];
 
-    /** Só o plugin as escreve: a API do core as tira do corpo antes de salvar a oportunidade. */
     const RESULT_KEYS = [self::RESULT_FORM, self::RESULT_MAPPING, ...self::RESULT_STATE_KEYS];
+
+    /** A API do core as tira do corpo antes de salvar a oportunidade. */
+    const PLUGIN_WRITTEN_KEYS = [
+        self::PAR_EDITAL_ID,
+        self::PAR_ACTION_TYPE_ID,
+        self::PAR_EDITAL_FEDERATIVE_ENTITY_DOCUMENT,
+        ...self::RESULT_KEYS,
+    ];
 
     /** O que aconteceu com esta oportunidade e quem ela é no CultBR: não se copia para uma duplicata. */
     const SEND_STATE_KEYS = [
