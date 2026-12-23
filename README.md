@@ -56,7 +56,7 @@ Os metadados do plugin usam o prefixo `conectaente_` (`conectaente_executionType
 
 **A publicação é barrada, o salvamento não.** Enquanto faltar campo, publicar devolve erro nomeando cada um; salvar um edital **já publicado** não cobra nada — a distinção é lida do status no banco, não do status em memória, porque no `PATCH` os dois diferem. A regra é uma só, no servidor, e é a mesma que alimenta a lista de pendências.
 
-**Na oportunidade selada o salvamento é tudo ou nada.** Os campos do core que salvam sozinhos (vagas, valor, datas, tipos de proponente, faixas) vão junto com o resto: enquanto faltar algo, cada um desses salvamentos automáticos volta erro, com o valor na tela sem gravar. O caminho é preencher tudo e salvar, ou despublicar, completar e publicar.
+**Os campos obrigatórios só são cobrados ao publicar.** Depois de publicada, a oportunidade selada continua salvando mesmo incompleta, mas o edital não é enviado ao CultBR enquanto faltar algum deles.
 
 **Dois escapes conhecidos, herdados do core:** o cabeçalho `mapas-force-save` grava mesmo com erro — é recurso do core para salvar com pendência, e o carimbo de data de publicação sai junto —, e `Entity::save()` chamado direto não valida. Em ambos, a validação antes do envio ao CultBR continua sendo a última barreira.
 
