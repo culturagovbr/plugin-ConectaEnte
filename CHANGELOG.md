@@ -32,9 +32,22 @@ O resultado de edital acompanha os formulários e as regras que a Conecta Ente p
 - Id do edital no CultBR, tipo de ação e Ente Federado de origem não são mais aceitos pela API do core.
 - Depois de uma recusa, o formulário e o modelo de planilha são lidos de novo no CultBR.
 
-## v1.1.0 — 22/11/2026
+## v1.1.0 — 25/11/2026
+
+Exige `db-update` e limpeza do cache de metadados do Doctrine: o histórico de envio ganhou colunas, e a grade de contemplados tem tabela própria.
+
+### Adicionado
 
 - Envio e retificação do resultado do edital ao CultBR, com formulário, planilha de contemplados, comissão avaliadora e anexos.
+- Histórico que separa o envio do edital do envio do resultado.
+- Aviso de envio suspenso quando a ação escolhida sai do PAR.
+
+### Corrigido
+
+- Resposta 200 sem JSON ou sem um id válido no envio do edital conta como falha.
+- Envio cujo edital no CultBR já pertence a outra oportunidade fecha como erro.
+- Só o 404 do próprio CultBR é lido como Ente Federado sem PAR.
+- Modelo de oportunidade, e a oportunidade gerada dele, nascem sem selo de Ente Federado, data de publicação nem estado de envio.
 
 ## v1.0.0 — 23/10/2026
 
