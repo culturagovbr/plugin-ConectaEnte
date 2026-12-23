@@ -22,7 +22,7 @@ Da v1.0.0 para a v1.2.0, nesta ordem:
 
 1. Faça backup do banco. O dump leva o token dos Entes Federados em claro: guarde-o em lugar restrito.
 2. Pare a fila de jobs, atualize o plugin e refaça o build.
-3. Rode `scripts/db-update.sh`. O container já o executa ao subir. Se sair `ERROR` no passo "recupera do histórico o tipo de ação e o Ente Federado de cada edital enviado", rode de novo: ele pode ser executado antes das colunas de que depende.
+3. Rode `scripts/db-update.sh`. O container já o executa ao subir.
 4. Limpe o cache de metadados do Doctrine (`/tmp/symfony-cache` do container): com o cache antigo, a aba do resultado responde 500.
 5. Confira `CONECTAENTE_MODE` e `CONECTAENTE_HOST`, reinicie o PHP e religue a fila.
 
