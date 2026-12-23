@@ -316,15 +316,31 @@ class ResultRowsTest extends TestCase
         $this->assertSame($isAccepted, $this->rows()->saveCell($this->reloaded($opportunity), $registration->id, 'valor_proposta', $value) === null, 'Digitado na grade.');
     }
 
-    function testARequiredEmptyColumnIsPendingAndAConditionalOneIsNot()
+    #[TestWith(['Pessoa Física', false])]
+    #[TestWith(['Coletivo', false])]
+    #[TestWith(['MEI', true])]
+    #[TestWith(['Pessoa Jurídica', true])]
+    function testARequiredEmptyColumnIsPendingAndTheCnpjOnlyForWhoHasIt(string $proponentType, bool $hasCnpj)
+    {
+        $opportunity = $this->edital();
+        $this->awarded($opportunity, 1, $proponentType);
+
+        $pending = $this->firstRow($opportunity)['pending'];
+
+        $this->assertContains('cpf', $pending);
+        $this->assertSame($hasCnpj, in_array('cnpj', $pending, true));
+    }
+
+    function testOnlyTheConditionOfTheCnpjIsCharged()
     {
         $opportunity = $this->edital();
         $this->awarded($opportunity, 1, 'MEI');
+        Plugin::instance()->transport = FakeTransport::replying(200, ['possui_planilha' => true, 'campos' => [
+            ['coluna' => 'cnpj', 'tipo' => 'cnpj', 'obrigatoriedade' => 'opcional'],
+            ['coluna' => 'cep_local_execucao', 'tipo' => 'cep', 'obrigatoriedade' => 'condicional'],
+        ]]);
 
-        $pending = $this->rows()->page($this->reloaded($opportunity))['rows'][0]['pending'];
-
-        $this->assertContains('cpf', $pending);
-        $this->assertNotContains('cnpj', $pending, 'A condição é texto livre: quem a cobra é o 422 de linhas.');
+        $this->assertSame([], $this->firstRow($opportunity)['pending']);
     }
 
     function testARegistrationWithoutProponentTypeIsPending()

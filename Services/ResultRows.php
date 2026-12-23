@@ -252,7 +252,7 @@ final class ResultRows
 
         foreach ($columns as $column) {
             $value = $cells[$column['coluna']]['value'] ?? null;
-            $required = ($column['obrigatoriedade'] ?? null) === 'obrigatorio';
+            $required = ($column['obrigatoriedade'] ?? null) === 'obrigatorio' || $this->isCnpjOfLegalEntity($column, $registration);
 
             $isEmpty = ResultValidator::isEmpty($value);
             $error = is_array($value) ? $this->listError($column, $value) : $this->cellError($column, (string) $value);
@@ -263,6 +263,13 @@ final class ResultRows
         }
 
         return $pending;
+    }
+
+    // o modelo diz a condição em texto livre; a do CNPJ é a única que o tipo de proponente responde
+    private function isCnpjOfLegalEntity(array $column, Registration $registration): bool
+    {
+        return ($column['tipo'] ?? null) === 'cnpj' && ($column['obrigatoriedade'] ?? null) === 'condicional'
+            && in_array($registration->proponentType, ResultSpreadsheet::PROPONENT_TYPES_WITH_CNPJ, true);
     }
 
     /** O que a edição quebra; condicional e obrigatoriedade ficam para a pendência e para o 422 do CultBR. */

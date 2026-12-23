@@ -1,6 +1,5 @@
 // escopo próprio: o componente roda ao lado dos do tema, que declaram nomes no global
 (() => {
-    const DOCUMENT_TYPES_WITH_CNPJ = ['MEI', 'Pessoa Jurídica'];
     const AWARDED_NAME_COLUMN = 'nome_contemplado';
 
     app.component('conectaente--result-mapping', {
@@ -168,7 +167,7 @@
             },
 
             hasCnpj(type) {
-                return DOCUMENT_TYPES_WITH_CNPJ.includes(type);
+                return this.view.proponentTypesWithCnpj.includes(type);
             },
 
             isAwardedName(column) {

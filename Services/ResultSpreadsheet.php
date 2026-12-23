@@ -21,6 +21,7 @@ final class ResultSpreadsheet
     const MODEL_CACHE_SECONDS = 300;
     const MULTIPLE_LIST = 'lista_multipla';
     const DOCUMENT_KINDS = ['cpf', 'cnpj'];
+    const PROPONENT_TYPES_WITH_CNPJ = ['MEI', 'Pessoa Jurídica'];
     const AWARDED_NAME_COLUMN = 'nome_contemplado';
     // tipos de campo que guardam mais de um valor: nenhum deles cabe numa célula
     const MULTI_VALUE_FIELD_TYPES = ['file', 'persons', 'links', 'section', self::COMPOSITE];
@@ -104,6 +105,7 @@ final class ResultSpreadsheet
             'columns' => $columns,
             'fields' => $fields,
             'proponentTypes' => $this->proponentTypes(),
+            'proponentTypesWithCnpj' => self::PROPONENT_TYPES_WITH_CNPJ,
             'mapping' => $mapping,
             'suggestion' => (object) $this->suggestion($columns, $fields),
             'pendingEquivalences' => (object) $this->pendingEquivalences($opportunity, $columns, $mapping),
