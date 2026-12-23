@@ -295,6 +295,27 @@ class ResultRowsTest extends TestCase
         $this->assertNotNull($this->rows()->saveCell($this->reloaded($opportunity), $other->id, 'cpf', self::VALID_CPF));
     }
 
+    #[TestWith(['1500', true])]
+    #[TestWith(['1500.5', true])]
+    #[TestWith(['1500.50', true])]
+    #[TestWith(['1.500', false])]
+    #[TestWith(['1500.505', false])]
+    #[TestWith(['1500,50', false])]
+    #[TestWith(['1e3', false])]
+    #[TestWith(['-1', false])]
+    #[TestWith(['mil', false])]
+    function testTheCurrencyTakesTheFormatOfTheCultBr(string $value, bool $isAccepted)
+    {
+        $opportunity = $this->edital();
+        $registration = $this->awarded($opportunity, 1)[0];
+        $field = $this->field($this->reloaded($opportunity)->lastPhase, 'text', 'Valor');
+        $this->fichaAnswer($registration, $field->id, $value);
+        Plugin::instance()->resultSpreadsheet()->save($this->reloaded($opportunity), ['columns' => ['valor_proposta' => $field->id]]);
+
+        $this->assertSame(!$isAccepted, in_array('valor_proposta', $this->firstRow($opportunity)['pending'], true), 'Vindo da ficha.');
+        $this->assertSame($isAccepted, $this->rows()->saveCell($this->reloaded($opportunity), $registration->id, 'valor_proposta', $value) === null, 'Digitado na grade.');
+    }
+
     function testARequiredEmptyColumnIsPendingAndAConditionalOneIsNot()
     {
         $opportunity = $this->edital();

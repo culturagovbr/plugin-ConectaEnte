@@ -276,7 +276,7 @@ final class ResultRows
             'cpf' => ResultValidator::isValidCpf($value) ? null : i::__('CPF inválido.'),
             'cnpj' => ResultValidator::isValidCnpj($value) ? null : i::__('CNPJ inválido.'),
             'cep' => preg_match('/^\d{8}$/', preg_replace('/\D/', '', $value)) ? null : i::__('Informe um CEP com 8 dígitos.'),
-            'monetario' => is_numeric($value) && $value >= 0 ? null : i::__('Informe um valor em reais, como 15000.00.'),
+            'monetario' => preg_match('/^\d+(\.\d{1,2})?$/D', $value) ? null : i::__('Informe um valor em reais, como 15000.00.'),
             'lista' => in_array($value, (array) ($column['opcoes'] ?? []), true) ? null : i::__('Escolha uma das opções do CultBR.'),
             default => null,
         };
