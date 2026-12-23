@@ -1,6 +1,7 @@
 // escopo próprio: o componente roda ao lado dos do tema, que declaram nomes no global
 (() => {
     const DOCUMENT_TYPES_WITH_CNPJ = ['MEI', 'Pessoa Jurídica'];
+    const AWARDED_NAME_COLUMN = 'nome_contemplado';
 
     app.component('conectaente--result-mapping', {
         template: $TEMPLATES['conectaente--result-mapping'],
@@ -58,10 +59,14 @@
 
             // ligados no de/para e fora da ficha de agora
             goneIds() {
-                const { columns, documents } = this.view.mapping;
-                const ids = [...Object.values(columns), ...Object.values(documents).flatMap((kinds) => Object.values(kinds || {}))];
+                const { columns, documents, names } = this.view.mapping;
+                const ids = [...Object.values(columns), ...Object.values(names), ...Object.values(documents).flatMap((kinds) => Object.values(kinds || {}))];
 
                 return ids.filter((id) => id && !this.fieldsById[id]);
+            },
+
+            hasAwardedName() {
+                return Boolean(this.columnByKey(AWARDED_NAME_COLUMN));
             },
 
             hasSuggestion() {
@@ -145,6 +150,11 @@
                 this.save({ documents: { [type]: { [kind]: value } } });
             },
 
+            chooseName(type, event) {
+                const value = event.target.value === '' ? null : Number(event.target.value);
+                this.save({ names: { [type]: value } });
+            },
+
             chooseEquivalence(column, value, event) {
                 this.save({ equivalences: { [column]: { [value]: event.target.value } } });
             },
@@ -159,6 +169,10 @@
 
             hasCnpj(type) {
                 return DOCUMENT_TYPES_WITH_CNPJ.includes(type);
+            },
+
+            isAwardedName(column) {
+                return column.coluna === AWARDED_NAME_COLUMN;
             },
 
             columnByKey(key) {

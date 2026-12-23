@@ -294,6 +294,7 @@ final class ResultService
             $mapping['columns'][$column] ?? null,
             $mapping['equivalences'][$column] ?? [],
             array_column($mapping['documents'], $kinds[$column] ?? ''),
+            ResultSpreadsheet::isAwardedNameColumn(['coluna' => $column]) ? $mapping['names'] : [],
         ];
 
         $before = $spreadsheet->mapping($opportunity);

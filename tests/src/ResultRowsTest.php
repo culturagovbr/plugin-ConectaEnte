@@ -101,6 +101,50 @@ class ResultRowsTest extends TestCase
         $this->assertSame(['value' => 'Sim, múltipla', 'source' => 'ficha'], $this->rows()->page($this->reloaded($opportunity))['rows'][0]['cells'][$column]);
     }
 
+    function testWithoutAFieldOnlyTheNaturalPersonTakesTheNameOfTheResponsible()
+    {
+        $opportunity = $this->edital();
+        $person = $this->awarded($opportunity, 1)[0];
+
+        foreach (['MEI', 'Coletivo', 'Pessoa Jurídica'] as $type) {
+            $this->awarded($opportunity, 1, $type);
+        }
+
+        foreach ($this->rows()->page($this->reloaded($opportunity))['rows'] as $row) {
+            $isPerson = $row['proponentType'] === 'Pessoa Física';
+            $this->assertSame($isPerson ? $person->owner->name : null, $row['cells']['nome_contemplado']['value'], $row['proponentType']);
+            $this->assertSame(!$isPerson, in_array('nome_contemplado', $row['pending'], true), $row['proponentType']);
+        }
+    }
+
+    function testTheNameComesFromTheFieldOfTheTypeThenFromTheOneOfTheColumn()
+    {
+        $opportunity = $this->edital();
+        $company = $this->awarded($opportunity, 1, 'Pessoa Jurídica')[0];
+        $mei = $this->awarded($opportunity, 1, 'MEI')[0];
+        $person = $this->awarded($opportunity, 1)[0];
+        $companyName = $this->field($this->reloaded($opportunity)->lastPhase, 'text', 'Razão social');
+        $anyName = $this->field($this->reloaded($opportunity)->lastPhase, 'text', 'Nome');
+
+        foreach ([$company, $mei, $person] as $registration) {
+            $this->fichaAnswer($registration, $companyName->id, 'Razão social da ficha');
+            $this->fichaAnswer($registration, $anyName->id, 'Nome da ficha');
+        }
+
+        Plugin::instance()->resultSpreadsheet()->save($this->reloaded($opportunity), ['names' => ['Pessoa Jurídica' => $companyName->id]]);
+        $this->assertEquals([$company->id => 'Razão social da ficha', $mei->id => null, $person->id => $person->owner->name], $this->awardedNames($opportunity));
+
+        Plugin::instance()->resultSpreadsheet()->save($this->reloaded($opportunity), ['columns' => ['nome_contemplado' => $anyName->id]]);
+        $this->assertEquals([$company->id => 'Razão social da ficha', $mei->id => 'Nome da ficha', $person->id => 'Nome da ficha'], $this->awardedNames($opportunity));
+
+        foreach ($this->rows()->page($this->reloaded($opportunity))['rows'] as $row) {
+            $this->assertNull($row['cells']['segmento_cultural']['value'], 'O campo do nome só serve à coluna do nome.');
+        }
+
+        $this->rows()->saveCell($this->reloaded($opportunity), $company->id, 'nome_contemplado', 'Nome da grade');
+        $this->assertSame('Nome da grade', $this->awardedNames($opportunity)[$company->id]);
+    }
+
     function testAnEmptyManagerCellIsADecisionAndNullGivesTheCellBack()
     {
         $opportunity = $this->edital();
@@ -305,6 +349,14 @@ class ResultRowsTest extends TestCase
             "INSERT INTO registration_meta (id, object_id, key, value) VALUES (nextval('registration_meta_id_seq'), ?, ?, ?)",
             [$registration->id, "field_{$fieldId}", $value],
         );
+    }
+
+    /** @return array<int, ?string> */
+    private function awardedNames(Opportunity $opportunity): array
+    {
+        $rows = $this->rows()->page($this->reloaded($opportunity))['rows'];
+
+        return array_combine(array_column($rows, 'registrationId'), array_map(fn($row) => $row['cells']['nome_contemplado']['value'], $rows));
     }
 
     private function rows(): ResultRows

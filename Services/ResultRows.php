@@ -3,6 +3,7 @@
 namespace ConectaEnte\Services;
 
 use ConectaEnte\Entities\ResultCell;
+use ConectaEnte\Vocabulary\ProponentType;
 use DateTime;
 use MapasCulturais\App;
 use MapasCulturais\Entities\Opportunity;
@@ -189,7 +190,7 @@ final class ResultRows
         return $fieldId && isset($ficha[$fieldId]) ? (string) $ficha[$fieldId] : null;
     }
 
-    // o documento vem do de/para por tipo de proponente; as demais colunas, do de/para da coluna
+    // documento e nome vêm do de/para por tipo de proponente; sem ele, do de/para da coluna
     private function sourceField(array $column, array $mapping, Registration $registration): ?int
     {
         $kind = $column['tipo'] ?? null;
@@ -198,7 +199,9 @@ final class ResultRows
             return $mapping['documents'][$registration->proponentType][$kind] ?? $mapping['columns'][$column['coluna']] ?? null;
         }
 
-        return $mapping['columns'][$column['coluna']] ?? null;
+        $nameField = ResultSpreadsheet::isAwardedNameColumn($column) ? $mapping['names'][$registration->proponentType] ?? null : null;
+
+        return $nameField ?? $mapping['columns'][$column['coluna']] ?? null;
     }
 
     private function isMapped(array $column, array $mapping, Registration $registration): bool
@@ -213,7 +216,7 @@ final class ResultRows
         return match (true) {
             ResultSpreadsheet::isAgentTypeColumn($column) => $registration->proponentType ?: null,
             ($column['tipo'] ?? null) === 'monetario' && isset($ranges[$registration->range]) => number_format($ranges[$registration->range], 2, '.', ''),
-            str_starts_with($key, 'nome') => $registration->owner?->name,
+            str_starts_with($key, 'nome') && ProponentType::tryFromLabel((string) $registration->proponentType) === ProponentType::INDIVIDUAL => $registration->owner?->name,
             default => null,
         };
     }
@@ -301,7 +304,7 @@ final class ResultRows
     /** @return array<string, array<int, mixed>> por número da inscrição, o valor de cada campo mapeado, lido na inscrição da fase do campo */
     private function fichaValues(Opportunity $opportunity, array $registrations, array $mapping): array
     {
-        $fieldIds = array_unique(array_filter(array_merge(array_values($mapping['columns']), ...array_map('array_values', array_values($mapping['documents'])))));
+        $fieldIds = array_unique(array_filter(array_merge(array_values($mapping['columns']), array_values($mapping['names']), ...array_map('array_values', array_values($mapping['documents'])))));
         $phaseOf = array_column($this->spreadsheet->fields($opportunity), 'phaseId', 'id');
         $numbers = array_map(fn($registration) => $registration->number, $registrations);
         $values = [];

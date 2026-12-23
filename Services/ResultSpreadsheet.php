@@ -20,6 +20,7 @@ final class ResultSpreadsheet
 {
     const MODEL_CACHE_SECONDS = 300;
     const DOCUMENT_KINDS = ['cpf', 'cnpj'];
+    const AWARDED_NAME_COLUMN = 'nome_contemplado';
     // tipos de campo que guardam mais de um valor: nenhum deles cabe numa célula
     const MULTI_VALUE_FIELD_TYPES = ['file', 'persons', 'links', 'section', self::COMPOSITE];
     const COMPOSITE = 'composite';
@@ -63,6 +64,12 @@ final class ResultSpreadsheet
     public static function isAgentTypeColumn(array $column): bool
     {
         return str_contains((string) ($column['coluna'] ?? ''), 'tipo_agente');
+    }
+
+    /** A coluna do nome, que tem um campo por tipo de proponente. */
+    public static function isAwardedNameColumn(array $column): bool
+    {
+        return ($column['coluna'] ?? null) === self::AWARDED_NAME_COLUMN;
     }
 
     /** Se o edital leva planilha de contemplados no resultado. */
@@ -136,6 +143,16 @@ final class ResultSpreadsheet
             }
         }
 
+        foreach ((array) ($input['names'] ?? []) as $type => $fieldId) {
+            $error = $this->nameError($type, $columns[self::AWARDED_NAME_COLUMN] ?? null, $fields[(int) $fieldId] ?? null, $fieldId);
+
+            if ($error) {
+                $errors["names.{$type}"] = $error;
+            } else {
+                $mapping['names'][$type] = $fieldId === null ? null : (int) $fieldId;
+            }
+        }
+
         foreach ((array) ($input['equivalences'] ?? []) as $column => $pairs) {
             foreach ((array) $pairs as $value => $option) {
                 if (in_array($option, (array) ($columns[$column]['opcoes'] ?? []), true)) {
@@ -158,7 +175,7 @@ final class ResultSpreadsheet
         return $errors;
     }
 
-    /** @return array{columns: array, documents: array, equivalences: array, confirmed: bool} */
+    /** @return array{columns: array, documents: array, names: array, equivalences: array, confirmed: bool} */
     public function mapping(Opportunity $opportunity): array
     {
         // só a propriedade passa pelo tipo json, e ele decodifica como objeto
@@ -172,6 +189,7 @@ final class ResultSpreadsheet
         return [
             'columns' => (array) ($stored['columns'] ?? []),
             'documents' => $documents,
+            'names' => array_merge(array_fill_keys($this->proponentTypes(), null), (array) ($stored['names'] ?? [])),
             'equivalences' => (array) ($stored['equivalences'] ?? []),
             'confirmed' => !empty($stored['confirmed']),
         ];
@@ -334,6 +352,11 @@ final class ResultSpreadsheet
             !$this->fits(['tipo' => $kind], $field) => i::__('O tipo deste campo não serve a este documento.'),
             default => null,
         };
+    }
+
+    private function nameError(string $type, ?array $column, ?array $field, mixed $fieldId): ?string
+    {
+        return in_array($type, $this->proponentTypes(), true) ? $this->columnError($column, $field, $fieldId) : i::__('Tipo de proponente desconhecido.');
     }
 
     private function significantWords(string $text): array

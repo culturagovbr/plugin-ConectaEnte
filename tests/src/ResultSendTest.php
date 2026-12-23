@@ -696,6 +696,19 @@ class ResultSendTest extends TestCase
         $this->assertArrayNotHasKey('edited', $errors['rows'][1], 'A coluna que não mudou segue marcada.');
     }
 
+    function testChangingTheNameOfATypeSettlesOnlyTheRefusalsOfTheName()
+    {
+        $opportunity = $this->refusedEdital(['rows' => [['registrationId' => 31, 'coluna' => 'nome_contemplado', 'linha' => 2], ['registrationId' => 32, 'coluna' => 'cpf', 'linha' => 3]]]);
+        $this->app->mscache->save('conectaente:result-spreadsheet:' . $opportunity->getMetadata(CultBrMetadata::PAR_EDITAL_ID), ['possui_planilha' => true, 'campos' => [['coluna' => 'nome_contemplado', 'tipo' => 'texto'], ['coluna' => 'cpf', 'tipo' => 'cpf']]], 60);
+        $field = $this->registrationFieldBuilder->reset($opportunity, 'text', uniqid('campo-'))->fillRequiredProperties()->save()->getInstance();
+
+        $this->assertSame([], $this->resultService()->saveMapping($this->reloaded($opportunity), ['names' => ['MEI' => $field->id]]));
+
+        $errors = json_decode(json_encode($this->reloaded($opportunity)->{CultBrMetadata::RESULT_SEND_ERRORS}), true);
+        $this->assertTrue($errors['rows'][0]['edited']);
+        $this->assertArrayNotHasKey('edited', $errors['rows'][1]);
+    }
+
     function testTheRefusedRowIsNamedByTheNumberOfTheRegistration()
     {
         $opportunity = $this->refusedEdital([]);

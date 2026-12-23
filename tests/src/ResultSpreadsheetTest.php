@@ -181,6 +181,40 @@ class ResultSpreadsheetTest extends TestCase
         $this->assertSame(['cpf' => $cpf->id, 'cnpj' => $cnpj->id], $this->spreadsheet()->mapping($this->reloaded($opportunity))['documents']['MEI']);
     }
 
+    function testEachProponentTypeTakesItsOwnNameField()
+    {
+        $opportunity = $this->editalWith($this->modelWithSpreadsheet());
+        $companyName = $this->field($opportunity, 'text', 'Razão social');
+        $checkboxes = $this->field($opportunity, 'checkboxes', 'Áreas');
+        $foreign = $this->field($this->sealedOpportunity(Opportunity::STATUS_ENABLED), 'text', 'Razão social');
+
+        $errors = $this->spreadsheet()->save($this->reloaded($opportunity), ['names' => ['Pessoa Jurídica' => $companyName->id, 'MEI' => $checkboxes->id, 'Coletivo' => $foreign->id, 'Fundação' => $companyName->id]]);
+
+        $this->assertSame([
+            'names.MEI' => 'O tipo deste campo não serve a esta coluna.',
+            'names.Coletivo' => 'Este campo não é da ficha deste edital.',
+            'names.Fundação' => 'Tipo de proponente desconhecido.',
+        ], $errors);
+        $names = ['Pessoa Física' => null, 'MEI' => null, 'Coletivo' => null, 'Pessoa Jurídica' => $companyName->id];
+        $this->assertSame($names, $this->spreadsheet()->mapping($this->reloaded($opportunity))['names']);
+
+        $this->spreadsheet()->save($this->reloaded($opportunity), ['names' => ['Pessoa Jurídica' => null]]);
+        $this->assertNull($this->spreadsheet()->mapping($this->reloaded($opportunity))['names']['Pessoa Jurídica']);
+    }
+
+    function testAMappingStoredWithoutNamesIsStillRead()
+    {
+        $opportunity = $this->editalWith($this->modelWithSpreadsheet());
+        $opportunity->{CultBrMetadata::RESULT_MAPPING} = ['columns' => ['nome_contemplado' => 7], 'documents' => ['MEI' => ['cpf' => 8]], 'equivalences' => [], 'confirmed' => true];
+        $opportunity->saveMetadata();
+
+        $mapping = $this->spreadsheet()->mapping($this->reloaded($opportunity));
+
+        $this->assertSame(['Pessoa Física', 'MEI', 'Coletivo', 'Pessoa Jurídica'], array_keys($mapping['names']));
+        $this->assertSame([null], array_values(array_unique($mapping['names'])));
+        $this->assertSame(['nome_contemplado' => 7], $mapping['columns']);
+    }
+
     function testAnEquivalenceMustBeAnOptionOfTheCultBr()
     {
         $opportunity = $this->editalWith($this->modelWithSpreadsheet());
