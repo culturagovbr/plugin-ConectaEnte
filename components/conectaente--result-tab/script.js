@@ -153,7 +153,7 @@
                 }
 
                 clearInterval(this.pollTimer);
-                this.pollTimer = state === 'sending' ? setInterval(() => this.refresh(), SENDING_POLL_INTERVAL) : null;
+                this.pollTimer = state === 'sending' ? setInterval(() => this.refreshWhenSent(), SENDING_POLL_INTERVAL) : null;
             },
 
             answers: {
@@ -287,6 +287,14 @@
 
                 if (response?.ok) {
                     this.receive(await response.json());
+                }
+            },
+
+            async refreshWhenSent() {
+                const response = await this.api.GET(Utils.createUrl('conectaente', 'resultSendState', [this.entity.id]), {}, { cache: 'no-store' }).catch(() => null);
+
+                if (response?.ok && !(await response.json()).sending) {
+                    await this.refresh();
                 }
             },
 

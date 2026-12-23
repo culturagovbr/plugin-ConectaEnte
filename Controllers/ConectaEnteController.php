@@ -353,6 +353,14 @@ class ConectaEnteController extends \MapasCulturais\Controller
     }
 
     /**
+     * Se o envio do resultado ainda está em andamento.
+     */
+    function GET_resultSendState()
+    {
+        $this->json(['sending' => Plugin::instance()->resultService()->isSending($this->controlledOpportunity())]);
+    }
+
+    /**
      * Grava as respostas recebidas do formulário de resultado: aplica as válidas e devolve o erro das recusadas.
      */
     function POST_resultAnswers()

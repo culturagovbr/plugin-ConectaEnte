@@ -140,11 +140,17 @@ final class ResultService
     }
 
     // em envio esconde o botão; incerto só sai com uma leitura determinada do publicado, que concilia o envio sem resposta
+    /** Se há envio de resultado em andamento, sem montar o estado inteiro. */
+    public function isSending(Opportunity $opportunity): bool
+    {
+        return (bool) $this->plugin->sendLogger()->pendingResultSend($opportunity);
+    }
+
     private function sendState(Opportunity $opportunity): ?string
     {
         $sender = $this->plugin->resultSender();
 
-        if ($this->plugin->sendLogger()->pendingResultSend($opportunity)) {
+        if ($this->isSending($opportunity)) {
             return ResultState::SENDING;
         }
 

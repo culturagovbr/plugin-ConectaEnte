@@ -82,6 +82,19 @@ class ResultSendTest extends TestCase
         $this->assertNoResultJob();
     }
 
+    function testTheSendStateFollowsTheSendAndItsDeadline()
+    {
+        $opportunity = $this->readyEdital();
+        $this->login($opportunity->owner->user);
+        $this->assertFalse($this->sendingByTheRoute($opportunity));
+
+        $log = Plugin::instance()->sendLogger()->openResultSend($this->reloaded($opportunity));
+        $this->assertTrue($this->sendingByTheRoute($opportunity));
+
+        $this->backdate($log, 'create_timestamp');
+        $this->assertFalse($this->sendingByTheRoute($opportunity));
+    }
+
     function testAnEditalWithSpreadsheetAndNoAwardedAsksBeforeSending()
     {
         $opportunity = $this->readyEdital(spreadsheet: self::SPREADSHEET);
@@ -885,6 +898,13 @@ class ResultSendTest extends TestCase
         Plugin::instance()->transport = $transport;
 
         return $transport;
+    }
+
+    private function sendingByTheRoute(Opportunity $opportunity): bool
+    {
+        $this->assertSame(200, $this->send($this->requestFactory->GET('conectaente', 'resultSendState', [$opportunity->id], ajax: true)));
+
+        return json_decode((string) $this->app->response->getBody(), true)['sending'];
     }
 
     private function runSend(Opportunity $opportunity): Log
