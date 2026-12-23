@@ -212,6 +212,16 @@ class ResultClientTest extends TestCase
         $this->assertSame('Edital não permite resultados.', $result->message);
     }
 
+    function testTheDetailInObjectBringsTheMessageAndTheRefusedQuestions()
+    {
+        $errors = ApiErrors::fromBody(['detail' => ['message' => 'Questões não pertencem à versão do envio', 'ids' => [7914, '7915', 'x', null]]]);
+
+        $this->assertSame('Questões não pertencem à versão do envio', $errors->detail);
+        $this->assertSame([7914, 7915], array_column($errors->fields, 'questionId'));
+        $this->assertSame([], ApiErrors::fromBody(['detail' => ['ids' => [7914]]])->fields, 'Sem a mensagem não é a forma conhecida.');
+        $this->assertSame('campo: inválido', ApiErrors::fromBody(['detail' => [['loc' => ['body', 'campo'], 'msg' => 'inválido']]])->detail);
+    }
+
     function testAServerErrorLeavesTheResultWithoutAnswer()
     {
         $result = (new Client(self::HOST, FakeTransport::replying(502, '<html>Bad Gateway</html>')))->sendResult('um-token', 53781, []);

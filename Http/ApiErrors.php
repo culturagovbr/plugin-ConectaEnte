@@ -28,7 +28,7 @@ final class ApiErrors
 
         return new self(
             message: $message,
-            fields: self::fields($body['errors'] ?? null),
+            fields: [...self::fields($body['errors'] ?? null), ...self::outdatedQuestions($body['detail'] ?? null)],
             rows: self::rows($body['inconsistencias'] ?? null),
             totalRows: is_int($body['total_inconsistencias'] ?? null) ? $body['total_inconsistencias'] : null,
             detail: self::detail($body['detail'] ?? null),
@@ -73,6 +73,20 @@ final class ApiErrors
         return $fields;
     }
 
+    // o 400 de versão trocada traz `detail` em objeto, com os ids recusados
+    private static function outdatedQuestions(mixed $detail): array
+    {
+        $message = self::messageOf($detail);
+        $ids = $message !== null && is_array($detail['ids'] ?? null) ? array_filter($detail['ids'], fn($id) => is_int($id) || (is_string($id) && ctype_digit($id))) : [];
+
+        return array_values(array_map(fn($id) => ['questionId' => (int) $id, 'field' => self::QUESTION_FIELD_PREFIX . $id, 'message' => $message], $ids));
+    }
+
+    private static function messageOf(mixed $detail): ?string
+    {
+        return is_array($detail) && is_string($detail['message'] ?? null) && $detail['message'] !== '' ? $detail['message'] : null;
+    }
+
     private static function questionIdOf(string $field): ?int
     {
         $id = str_starts_with($field, self::QUESTION_FIELD_PREFIX) ? substr($field, strlen(self::QUESTION_FIELD_PREFIX)) : '';
@@ -85,11 +99,15 @@ final class ApiErrors
         return array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
     }
 
-    // `detail` é texto, ou a lista {loc, msg} do 422 de validação do corpo
+    // `detail` é texto, objeto com `message`, ou a lista {loc, msg} do 422 de validação do corpo
     private static function detail(mixed $detail): ?string
     {
         if (is_string($detail) && $detail !== '') {
             return $detail;
+        }
+
+        if (self::messageOf($detail) !== null) {
+            return self::messageOf($detail);
         }
 
         $messages = is_array($detail) ? array_filter(array_map(fn($error) => self::fieldError($error), $detail)) : [];

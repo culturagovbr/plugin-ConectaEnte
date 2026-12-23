@@ -32,6 +32,28 @@ class ResultOutcomeTest extends TestCase
         $this->assertStringStartsWith($this->labelOf(19160), $this->describe(422, self::ATTACHMENT_MISSING)['items'][0]);
     }
 
+    #[\PHPUnit\Framework\Attributes\TestWith([400, ['detail' => ['message' => 'Questões recusadas', 'ids' => [13920, 13921]]]])]
+    #[\PHPUnit\Framework\Attributes\TestWith([422, ['message' => 'Erro.', 'errors' => [['field' => 'questao:13920', 'message' => 'Questões recusadas'], ['field' => 'questao:13921', 'message' => 'Questões recusadas']]]])]
+    function testAQuestionOutOfTheFormMeansTheFormChanged(int $status, array $body)
+    {
+        $outcome = $this->describe($status, $body);
+
+        $this->assertStringContainsString('formulário de resultado mudou', $outcome['message']);
+        $this->assertSame(['Questão que não está mais no formulário: Questões recusadas'], $outcome['items']);
+    }
+
+    function testWithoutTheFormTheRefusedQuestionIsNotCalledOutdated()
+    {
+        $errors = ['fields' => [['questionId' => 13920, 'field' => 'questao:13920', 'message' => 'Obrigatória.']]];
+
+        $this->assertStringContainsString('recusou respostas', (new ResultOutcome())->describe($this->rejected(422, $errors))['message']);
+    }
+
+    function testAQuestionOfTheFormIsARefusedAnswer()
+    {
+        $this->assertStringContainsString('recusou respostas', $this->describe(422, self::REQUIRED_MISSING)['message']);
+    }
+
     function testADetailIsShownAsText()
     {
         $outcome = $this->describe(422, self::NO_SPREADSHEET_MODEL);
