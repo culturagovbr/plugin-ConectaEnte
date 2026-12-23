@@ -2,7 +2,7 @@
 
 ## v1.2.0 — 23/12/2026
 
-O resultado de edital acompanha os formulários e as regras que a Conecta Ente publicou em dezembro de 2026. Não há `db-update`; os efeitos nos editais em andamento estão no README, em "Implantação da v1.2.0".
+O resultado de edital acompanha os formulários e as regras que a Conecta Ente publicou em dezembro de 2026. Não há `db-update` em relação à v1.1.0; quem vem da v1.0.0 segue a seção "Atualização" do README. Os efeitos nos editais em andamento estão em "Implantação da v1.2.0".
 
 ### Adicionado
 

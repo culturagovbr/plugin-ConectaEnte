@@ -16,6 +16,18 @@ Sem o build a tela de Entes Federados não abre: `assets/` é a raiz que o core 
 
 Revelar ou copiar o token, excluir, recuperar e excluir permanentemente pedem a **senha local** do administrador — o hash `localAuthenticationPassword`, o mesmo do MultipleLocalAuth. Conta sem senha local recebe a orientação de definir uma em Conta e Privacidade. A senha confirmada vale por uma **janela de 2 minutos** (fixa, contada da última digitação, presa à sessão e fechada no logout); `CONECTAENTE_PASSWORD_WINDOW` muda a duração em segundos, e `0` volta a pedir a senha a cada ação.
 
+## Atualização
+
+Da v1.0.0 para a v1.2.0, nesta ordem:
+
+1. Faça backup do banco. O dump leva o token dos Entes Federados em claro: guarde-o em lugar restrito.
+2. Pare a fila de jobs, atualize o plugin e refaça o build.
+3. Rode `scripts/db-update.sh`. O container já o executa ao subir. Se sair `ERROR` no passo "recupera do histórico o tipo de ação e o Ente Federado de cada edital enviado", rode de novo: ele pode ser executado antes das colunas de que depende.
+4. Limpe o cache de metadados do Doctrine (`/tmp/symfony-cache` do container): com o cache antigo, a aba do resultado responde 500.
+5. Confira `CONECTAENTE_MODE` e `CONECTAENTE_HOST`, reinicie o PHP e religue a fila.
+
+Da v1.1.0 para a v1.2.0 não há `db-update`. Os efeitos nos editais em andamento estão em "Implantação da v1.2.0".
+
 # Configuração
 
 Sete variáveis de ambiente, todas com default. **Duas delas erram em silêncio se não forem declaradas:**
@@ -125,7 +137,7 @@ As respostas se gravam sozinhas, 1,5 s depois da última alteração. Inscritos 
 
 **Limites.** A planilha só existe para o edital cujo modelo no CultBR a declara. O contrato só aceita as linhas no corpo JSON, e o envio com anexo vai em multipart: por isso, no edital com planilha, a questão da planilha (anexo de nome "Planilha de resultados…", com `planilha` na tag) não é cobrada, porque o CultBR a preenche com as linhas, e os anexos não cobrados ficam indisponíveis. Em 25/11/2026 a homologação aceitou, na ação 2.1, as linhas sem essa questão. Em 22/12/2026 a homologação recusava o resultado da 2.3 com qualquer forma de planilha; o plugin não bloqueia o envio das 2.3 e 2.4, e explica a recusa. Ação sem formulário de resultado no CultBR fica com a aba no estado "sem formulário". No modo `dev`, nada é enviado: a fixture `publicado.json` sempre tem resultado, então a aba sempre oferece "Retificar", e um edital sem `parEditalId` gravado fica parado em "sem `parEditalId`", porque nenhum envio do edital acontece.
 
-**Implantação da v1.2.0.** Não há `db-update`. Três efeitos aparecem nos editais em andamento: linha de MEI, coletivo e pessoa jurídica fica pendente até o nome ser ligado no de/para ou digitado; valor em reais fora do formato e CNPJ condicional vazio passam a ficar pendentes; e o edital já enviado com lista múltipla aceita um reenvio, porque o conteúdo passa a ir em lista.
+**Implantação da v1.2.0.** Não há `db-update` em relação à v1.1.0; quem vem da v1.0.0 segue a seção "Atualização". Três efeitos aparecem nos editais em andamento: linha de MEI, coletivo e pessoa jurídica fica pendente até o nome ser ligado no de/para ou digitado; valor em reais fora do formato e CNPJ condicional vazio passam a ficar pendentes; e o edital já enviado com lista múltipla aceita um reenvio, porque o conteúdo passa a ir em lista.
 
 **Implantação da v1.1.0.** O mapeamento do histórico (`conectaente_log`) mudou. Depois de atualizar o plugin, rode o `db-update` e limpe o cache de metadados do Doctrine (`/tmp/symfony-cache` do container): com o cache antigo, a aba responde 500.
 
